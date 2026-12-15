@@ -18,6 +18,20 @@ export namespace model {
 	        this.mode = source["mode"];
 	    }
 	}
+	export class ExtPanelConfig {
+	    order?: string[];
+	    enabled?: Record<string, boolean>;
+	
+	    static createFrom(source: any = {}) {
+	        return new ExtPanelConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.order = source["order"];
+	        this.enabled = source["enabled"];
+	    }
+	}
 	export class Settings {
 	    theme: string;
 	    aiMode: string;
@@ -25,6 +39,7 @@ export namespace model {
 	    rawAddr: string;
 	    rawEnabled: boolean;
 	    terminalFontSize: number;
+	    extPanel: ExtPanelConfig;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -38,7 +53,26 @@ export namespace model {
 	        this.rawAddr = source["rawAddr"];
 	        this.rawEnabled = source["rawEnabled"];
 	        this.terminalFontSize = source["terminalFontSize"];
+	        this.extPanel = this.convertValues(source["extPanel"], ExtPanelConfig);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class Bootstrap {
 	    version: string;
@@ -190,6 +224,7 @@ export namespace model {
 	        this.durationMs = source["durationMs"];
 	    }
 	}
+	
 	export class FileContent {
 	    path: string;
 	    name: string;
@@ -422,6 +457,7 @@ export namespace model {
 	    headers?: Record<string, string>;
 	    proxy?: string;
 	    group?: string;
+	    note?: string;
 	    state: string;
 	    capabilities: string[];
 	    createdAt: number;
@@ -446,6 +482,7 @@ export namespace model {
 	        this.headers = source["headers"];
 	        this.proxy = source["proxy"];
 	        this.group = source["group"];
+	        this.note = source["note"];
 	        this.state = source["state"];
 	        this.capabilities = source["capabilities"];
 	        this.createdAt = source["createdAt"];
@@ -453,7 +490,167 @@ export namespace model {
 	        this.extra = source["extra"];
 	    }
 	}
+	export class SessionPatch {
+	    name?: string;
+	    group?: string;
+	    note?: string;
 	
+	    static createFrom(source: any = {}) {
+	        return new SessionPatch(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.group = source["group"];
+	        this.note = source["note"];
+	    }
+	}
+	
+	export class StabilizeRequest {
+	    sessionId: string;
+	    mode: string;
+	    host?: string;
+	    port: number;
+	    connectHost?: string;
+	    publicUrl?: string;
+	    filename?: string;
+	    targetDir?: string;
+	    timeoutSec?: number;
+	    cols?: number;
+	    rows?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new StabilizeRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sessionId = source["sessionId"];
+	        this.mode = source["mode"];
+	        this.host = source["host"];
+	        this.port = source["port"];
+	        this.connectHost = source["connectHost"];
+	        this.publicUrl = source["publicUrl"];
+	        this.filename = source["filename"];
+	        this.targetDir = source["targetDir"];
+	        this.timeoutSec = source["timeoutSec"];
+	        this.cols = source["cols"];
+	        this.rows = source["rows"];
+	    }
+	}
+	export class UpgradeStep {
+	    stage: string;
+	    title: string;
+	    detail: string;
+	    ok: boolean;
+	    latencyMs?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new UpgradeStep(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.stage = source["stage"];
+	        this.title = source["title"];
+	        this.detail = source["detail"];
+	        this.ok = source["ok"];
+	        this.latencyMs = source["latencyMs"];
+	    }
+	}
+	export class StabilizeResult {
+	    ok: boolean;
+	    mode: string;
+	    session: Session;
+	    source: Session;
+	    tunnelId?: string;
+	    scriptPath?: string;
+	    message?: string;
+	    steps: UpgradeStep[];
+	
+	    static createFrom(source: any = {}) {
+	        return new StabilizeResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
+	        this.mode = source["mode"];
+	        this.session = this.convertValues(source["session"], Session);
+	        this.source = this.convertValues(source["source"], Session);
+	        this.tunnelId = source["tunnelId"];
+	        this.scriptPath = source["scriptPath"];
+	        this.message = source["message"];
+	        this.steps = this.convertValues(source["steps"], UpgradeStep);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class TTYDetectResult {
+	    ok: boolean;
+	    state: string;
+	    platform: string;
+	    term?: string;
+	    size?: string;
+	    tools?: string[];
+	    canFix: boolean;
+	    recommended?: string;
+	    message?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TTYDetectResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
+	        this.state = source["state"];
+	        this.platform = source["platform"];
+	        this.term = source["term"];
+	        this.size = source["size"];
+	        this.tools = source["tools"];
+	        this.canFix = source["canFix"];
+	        this.recommended = source["recommended"];
+	        this.message = source["message"];
+	    }
+	}
+	export class TTYFixResult {
+	    ok: boolean;
+	    state: string;
+	    technique: string;
+	    detail?: string;
+	    message?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TTYFixResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
+	        this.state = source["state"];
+	        this.technique = source["technique"];
+	        this.detail = source["detail"];
+	        this.message = source["message"];
+	    }
+	}
 	export class TestResult {
 	    ok: boolean;
 	    latencyMs: number;
@@ -604,6 +801,68 @@ export namespace model {
 	        this.updateMode = source["updateMode"];
 	        this.canAutoUpdate = source["canAutoUpdate"];
 	        this.note = source["note"];
+	    }
+	}
+	export class UpgradeResult {
+	    ok: boolean;
+	    session: Session;
+	    fileName?: string;
+	    url?: string;
+	    message?: string;
+	    steps: UpgradeStep[];
+	
+	    static createFrom(source: any = {}) {
+	        return new UpgradeResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
+	        this.session = this.convertValues(source["session"], Session);
+	        this.fileName = source["fileName"];
+	        this.url = source["url"];
+	        this.message = source["message"];
+	        this.steps = this.convertValues(source["steps"], UpgradeStep);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class UpgradeSessionRequest {
+	    sessionId: string;
+	    target: string;
+	    password?: string;
+	    filename?: string;
+	    targetDir?: string;
+	    targetUrl?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new UpgradeSessionRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sessionId = source["sessionId"];
+	        this.target = source["target"];
+	        this.password = source["password"];
+	        this.filename = source["filename"];
+	        this.targetDir = source["targetDir"];
+	        this.targetUrl = source["targetUrl"];
 	    }
 	}
 

@@ -68,15 +68,18 @@ func (m *Manager) readReverse(live *liveTunnel, rc *reverseConn, cid, tunnelID s
 		}
 	}()
 
-	buf := make([]byte, 1024)
+	buf := make([]byte, 4096)
+	filter := NewStableOutputFilter(cid, m.dispatchStableFrame)
 	for {
 		n, err := rc.conn.Read(buf)
 		if n > 0 {
-			m.emit("terminal", "output", "", true, map[string]any{
-				"tunnelId": tunnelID,
-				"connID":   cid,
-				"output":   string(buf[:n]),
-			})
+			if out := filter.Feed(buf[:n]); len(out) > 0 {
+				m.emit("terminal", "output", "", true, map[string]any{
+					"tunnelId": tunnelID,
+					"connID":   cid,
+					"output":   string(out),
+				})
+			}
 		}
 		if err != nil {
 			break

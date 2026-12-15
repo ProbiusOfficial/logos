@@ -302,7 +302,7 @@ func (c *Core) onTunnelNotify(kind, action, text string, ok bool, data map[strin
 		data = map[string]any{}
 	}
 	switch {
-	case kind == "reverse" && action == "connected":
+	case (kind == "reverse" || kind == "bind") && action == "connected":
 		tunnelID := dataString(data, "tunnelId")
 		connID := dataString(data, "connID", "connId", "connid")
 		remote := dataString(data, "remote")
@@ -311,37 +311,73 @@ func (c *Core) onTunnelNotify(kind, action, text string, ok bool, data map[strin
 			connID = randomHex(3)
 		}
 		sessionID := "rev-" + connID
+		shellType := dataString(data, "shellType")
+		if shellType == "" {
+			shellType = "reverse"
+			if kind == "bind" {
+				shellType = "bind"
+			}
+		}
+		originID := dataString(data, "originSessionId")
 
 		tunnelName := ""
 		if tunnelID != "" {
 			if t, err := c.getTunnel(tunnelID); err == nil {
 				tunnelName = t.Name
+				if originID == "" && t.SessionID != "" {
+					originID = t.SessionID
+				}
 			}
 		}
 		host := remoteHost(remote)
 		name := "反连"
+		group := tunnelName
+		sessKind := "reverse"
+		payload := "reverse"
+		if shellType == "bind" {
+			name = "正连"
+			group = "正向 Shell"
+			sessKind = "bind"
+			payload = "bind"
+		}
+		// Stable shells derived from a WebShell inherit its group so a
+		// conversion created from a grouped target stays next to its source.
+		if originID != "" {
+			if origin, oerr := c.getSession(originID); oerr == nil {
+				if g := strings.TrimSpace(origin.Group); g != "" {
+					group = g
+				}
+			}
+		}
 		if host != "" {
-			name = host + " 反连"
+			name = host + " " + name
 		}
 		now := time.Now().UnixMilli()
+		extra := map[string]string{
+			"shellType": shellType,
+			"connId":    connID,
+			"remote":    remote,
+		}
+		if tunnelID != "" {
+			extra["tunnelId"] = tunnelID
+		}
+		if originID != "" {
+			extra["originSessionId"] = originID
+		}
 		sess := model.Session{
 			ID:           sessionID,
 			Name:         name,
 			URL:          remote,
 			Lang:         "shell",
-			Kind:         "reverse",
-			Payload:      "reverse",
+			Kind:         sessKind,
+			Payload:      payload,
 			Encode:       "raw",
-			Group:        tunnelName,
+			Group:        group,
 			State:        "online",
 			Capabilities: []string{"exec", "pty"},
 			CreatedAt:    now,
 			UpdatedAt:    now,
-			Extra: map[string]string{
-				"tunnelId": tunnelID,
-				"connId":   connID,
-				"remote":   remote,
-			},
+			Extra:        extra,
 		}
 
 		c.dataMu.Lock()
@@ -354,17 +390,18 @@ func (c *Core) onTunnelNotify(kind, action, text string, ok bool, data map[strin
 		err := c.putSession(sess)
 		c.dataMu.Unlock()
 
-		summary := strings.TrimSpace(fmt.Sprintf("%s 反连已接入 %s", name, remote))
+		summary := strings.TrimSpace(fmt.Sprintf("%s 稳定 Shell 已接入 %s", name, remote))
 		if err == nil {
-			c.auditEvent("system", "reverse.connected", sessionID, summary, true, nil)
+			c.auditEvent("system", shellType+".connected", sessionID, summary, true, nil)
 			evtData := map[string]any{
 				"sessionId":  sessionID,
 				"tunnelId":   tunnelID,
 				"connID":     connID,
 				"remote":     remote,
 				"listenAddr": listenAddr,
+				"shellType":  shellType,
 			}
-			c.emit("reverse", "connected", summary, true, evtData)
+			c.emit(shellType, "connected", summary, true, evtData)
 		}
 
 	case kind == "terminal" && (action == "output" || action == "data"):
@@ -373,6 +410,7 @@ func (c *Core) onTunnelNotify(kind, action, text string, ok bool, data map[strin
 		if out == "" && text != "" {
 			out = text
 		}
+		// For directly dialed bind shells tunnelId is absent; fall back to remote.
 		sessionID := "rev-" + connID
 		if out != "" {
 			c.appendScreen(sessionID, out)
@@ -384,7 +422,7 @@ func (c *Core) onTunnelNotify(kind, action, text string, ok bool, data map[strin
 			"output":    out,
 		})
 
-	case kind == "reverse" && action == "disconnected":
+	case (kind == "reverse" || kind == "bind") && action == "disconnected":
 		connID := dataString(data, "connID", "connId", "connid")
 		tunnelID := dataString(data, "tunnelId")
 		sessionID := "rev-" + connID
@@ -397,9 +435,9 @@ func (c *Core) onTunnelNotify(kind, action, text string, ok bool, data map[strin
 			_ = c.putSession(sess)
 		}
 		c.dataMu.Unlock()
-		summary := fmt.Sprintf("%s 反连已断开", sessName)
-		c.auditEvent("system", "reverse.disconnected", sessionID, summary, true, nil)
-		c.emit("reverse", "disconnected", summary, true, map[string]any{
+		summary := fmt.Sprintf("%s 稳定 Shell 已断开", sessName)
+		c.auditEvent("system", kind+".disconnected", sessionID, summary, true, nil)
+		c.emit(kind, "disconnected", summary, true, map[string]any{
 			"sessionId": sessionID,
 			"connID":    connID,
 			"tunnelId":  tunnelID,

@@ -131,3 +131,9 @@ func (c *Core) dropScreen(sessionID string) {
 	}
 	c.screenMu.Unlock()
 }
+
+// Screen returns recent terminal output (ANSI sequences preserved) for a
+// session so a freshly opened real terminal can restore scrollback context.
+func (c *Core) Screen(sessionID string, lines int) string {
+	return c.readScreen(strings.TrimSpace(sessionID), lines)
+}

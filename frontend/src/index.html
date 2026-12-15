@@ -20,7 +20,7 @@
     <span class="ws-state"><i class="dot" id="wsDot"></i><span id="wsOnline">0 会话在线</span></span>
   </div>
   <div class="top-actions">
-    <button class="btn ghost" id="rawBtn" type="button" aria-pressed="false" title="开启后外部 AI 可通过本机 RAW 接口自由接管；事件在底部悬浮窗实时显示">
+    <button class="btn ghost" id="rawBtn" type="button" aria-pressed="false">
       <span class="dot"></span><span id="rawBtnLabel">AI 接管</span>
     </button>
     <button class="icon-btn" id="themeBtn" type="button" title="切换明暗主题" aria-label="切换明暗主题">
@@ -106,26 +106,15 @@
             <div class="sh-title">
               <span class="dot" id="hDot"></span>
               <h1 id="hName">未选择会话</h1>
+              <span class="tag shell-ws" id="hType" hidden></span>
               <span class="tag lang" id="hLang" hidden></span>
               <span class="tag" id="hState" hidden></span>
               <span class="tag violet" id="hLevel" hidden></span>
             </div>
             <div class="sh-actions">
-              <button class="btn primary" id="revBtn" type="button" title="新建反向监听，等待目标回连">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                反向 Shell
-              </button>
-              <button class="btn" id="genBtn" type="button" title="生成一句话小马 / Logos 专用 Shell / 功能木马">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 8L4.5 12l4 4M15.5 8l4 4-4 4M13.2 5.5l-2.4 13"/></svg>
-                生成 Shell
-              </button>
-              <button class="btn" id="shTunBtn" type="button" data-workview="tunnels">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h14M14 5l4 4-4 4"/><path d="M20 15H6M10 11l-4 4 4 4"/></svg>
-                建隧道
-              </button>
-              <button class="btn" id="shFilesBtn" type="button" data-workview="files">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg>
-                文件
+              <button class="btn" id="extToggleBtn" type="button" title="打开 / 收起当前会话的扩展面板">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/></svg>
+                扩展
               </button>
               <button class="btn" id="editSessBtn" type="button" title="编辑 / 删除当前连接">编辑</button>
             </div>
@@ -135,6 +124,11 @@
             <span class="sep"></span>
             <span id="hCaps"></span>
             <span class="sh-lat" id="hLat"></span>
+          </div>
+          <div class="sh-note" id="hNoteLine" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="M13.5 6.5l3 3"/></svg>
+            <span class="txt" id="hNote"></span>
+            <button type="button" id="hNoteEdit">编辑备注</button>
           </div>
         </header>
 
@@ -150,31 +144,22 @@
         <section class="view wv" id="view-term" role="tabpanel">
           <div class="term-strip">
             <span class="live"><i class="dot"></i><span id="termLive">未选择会话</span></span>
-            <span class="sep"></span><span>UTF-8</span>
             <span class="grow"></span>
-            <span class="hint">选中即复制</span>
+            <button class="tstrip-btn" id="preInputBtn" type="button" title="编辑命令后推送（Enter）">预输入</button>
           </div>
           <div class="term" id="term">
             <div id="termBlocks"></div>
-            <div class="blk" id="revPanel" hidden>
-              <div class="blk-head"><span class="ai-txt">反向 Shell 输出流</span></div>
-              <pre class="out" id="revOut"></pre>
-            </div>
+            <div class="xterm-wrap" id="xtermWrap" hidden><div id="xterm"></div></div>
             <div class="live-prompt" id="livePrompt"></div>
           </div>
 
-          <div class="composer">
-            <div class="composer-row">
-              <span class="composer-prompt" id="composerPrompt"></span>
-              <textarea id="cmdInput" rows="1" placeholder="输入命令…" title="Enter 执行 · Shift+Enter 换行 · 多行自动增高，超过 5 行内部滚动" autocomplete="off" spellcheck="false" aria-label="命令输入"></textarea>
+          <div class="preinput" id="preInput" hidden>
+            <div class="preinput-row">
+              <span class="preinput-prompt" aria-hidden="true">›</span>
+              <textarea id="cmdInput" rows="1" placeholder="输入命令…" title="Enter 推送 · Shift+Enter 换行 · Esc 收起" autocomplete="off" spellcheck="false" aria-label="预输入命令"></textarea>
               <button class="cbtn" id="pasteBtn" type="button" title="粘贴预览（多行逐条执行）">粘贴</button>
-              <button class="cbtn primary" id="sendBtn" type="button">执行</button>
-            </div>
-            <div class="composer-hint">
-              <span><kbd>Enter</kbd> 执行</span>
-              <span><kbd>Shift+Enter</kbd> 换行</span>
-              <span class="grow"></span>
-              <span class="safe-flag"><i></i>安全粘贴</span>
+              <button class="cbtn primary" id="sendBtn" type="button">推送</button>
+              <button class="cbtn ghost" id="preInputClose" type="button" title="收起预输入面板">收起</button>
             </div>
           </div>
         </section>
@@ -188,6 +173,14 @@
             <button class="btn sm" id="filesRefreshBtn" type="button">刷新</button>
             <span class="grow"></span>
             <button class="btn sm" id="filesDownloadSel" type="button">下载所选</button>
+          </div>
+          <div class="xp-fv-banner" id="xpBridgeBanner" hidden>
+            <span>降级模式 · 命令桥</span>
+            <button class="btn sm" type="button" data-xp-act="upgrade">升级 Shell</button>
+          </div>
+          <div class="xp-fv-banner" id="xpStableFileBanner" hidden>
+            <span>文件管理已开启</span>
+            <button class="btn sm ghost" type="button" data-xp-act="stable-files-off">关闭</button>
           </div>
           <div class="wv-body">
             <div class="files-layout">
@@ -206,6 +199,7 @@
               </aside>
             </div>
           </div>
+          <div class="files-upsell" id="filesUpsell" hidden></div>
         </section>
 
         <!-- 工作区 · 隧道页签（当前会话的隧道与监听） -->
@@ -251,7 +245,7 @@
                     </div>
                     <div class="svc-panel">
                       <div class="svc-panel-head"><b id="rKeyTitle">—</b><span id="rKeyType"></span><span class="grow"></span><span id="rKeyTtl"></span></div>
-                      <pre class="svc-value" id="rKeyVal">选择左侧键查看值，或在下方执行命令</pre>
+                      <pre class="svc-value" id="rKeyVal">选择键查看值</pre>
                       <div class="svc-console">
                         <span class="ps1">redis&gt;</span>
                         <input id="redisCmd" type="text" placeholder="GET key / KEYS * / PING ..." spellcheck="false" autocomplete="off" aria-label="Redis 命令"/>
@@ -332,16 +326,32 @@
                     <div class="svc-panel-head"><b>连接信息</b><span class="grow"></span><span id="genSvcType">—</span></div>
                     <div class="svc-caps" id="genSvcCaps"></div>
                     <div class="svc-quick" id="genSvcQuick"></div>
-                    <pre class="svc-value" id="genSvcOut">该类型首版提供连通性探测 / 测试连接</pre>
+                    <pre class="svc-value" id="genSvcOut">仅支持连通性测试</pre>
                   </div>
                 </div>
 
-                <div class="empty" id="svcEmpty"><b>暂无服务连接</b>点击右上角「+ 新建连接」，或先保存一个 Redis / MySQL / FTP / SSH 连接</div>
+                <div class="empty" id="svcEmpty"><b>暂无服务连接</b></div>
               </div>
             </div>
           </div>
         </section>
       </div>
+
+      <aside class="ext-panel" id="extPanel" aria-label="Shell 扩展面板">
+        <div class="xp-head">
+          <b>SHELL 扩展</b>
+          <span class="xp-badge" id="extBadge">—</span>
+          <div class="xp-tools">
+            <button class="xp-ico" id="extCustomizeBtn" type="button" title="自定义组件" aria-label="自定义组件">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+            </button>
+            <button class="xp-ico" id="extCloseBtn" type="button" title="收起扩展面板" aria-label="收起扩展面板">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="xp-scroll" id="extBody"></div>
+      </aside>
     </section>
 
     <!-- ================= 目标与会话 ================= -->
@@ -382,7 +392,6 @@
         <div class="pg-head">
           <div>
             <div class="pg-title">时间线</div>
-            <div class="pg-sub">跨会话操作记录 · 令牌与密码已脱敏</div>
           </div>
           <span class="grow"></span>
           <div class="pg-actions">
@@ -410,7 +419,6 @@
         <div class="pg-head">
           <div>
             <div class="pg-title">插件</div>
-            <div class="pg-sub">进程隔离 · JSON-RPC over stdio · 权限由引擎校验</div>
           </div>
           <span class="grow"></span>
           <div class="pg-actions">
@@ -428,7 +436,6 @@
         <div class="pg-head">
           <div>
             <div class="pg-title">设置</div>
-            <div class="pg-sub">本地优先 · 离线可用 · 无遥测</div>
           </div>
         </div>
 
@@ -445,12 +452,8 @@
             </span>
           </div>
           <div class="set-row"><span class="set-label">RAW 端点</span><span class="set-val" id="setRawEndpoint">—</span></div>
-          <div class="set-row"><span class="set-label">接入方式</span><span class="set-actions"><button class="btn sm" type="button" id="copyPrompt">复制接管提示词</button><button class="btn sm" type="button" id="viewProtocol">查看协议</button></span></div>
+          <div class="set-row"><span class="set-label">接入方式</span><span class="set-actions"><button class="btn sm" type="button" id="copyPrompt">复制接管提示词</button></span></div>
           <div class="raw-log" id="rawLogBox">尚无外部操作记录</div>
-          <details class="set-details" id="rawDetails">
-            <summary>协议与意图</summary>
-            <div class="set-note">写操作可携带 <code>intent</code>（假设 / 期望 / 判据 / 证据等级），仅记录、不拦截。<br/>动作：<code>health</code>、<code>screen</code>、<code>exec-visible</code>、<code>file.list/read/write/delete/mkdir</code>、<code>session.list</code>、<code>tunnel.list/start/stop</code>、<code>service.call</code>、<code>plugin.invoke</code>、<code>plugin.list</code>。</div>
-          </details>
         </div>
 
         <div class="card">
@@ -465,7 +468,6 @@
           </div>
           <div class="set-row"><span class="set-label">更新状态</span><span class="set-val" id="updateStatusText">尚未检查更新</span></div>
           <div class="update-progress" id="updateProgress" hidden><div class="update-progress-bar" id="updateProgressBar"></div></div>
-          <div class="set-note">从 GitHub Releases 读取更新清单，优先下载差分补丁（增量）并校验 SHA-256 后替换主程序；离线模式下不会发起联网检查。也可前往 <a href="https://github.com/ProbiusOfficial/logos/releases/latest" target="_blank" rel="noopener">Releases</a> 手动下载。</div>
         </div>
 
         <div class="card">
@@ -494,7 +496,6 @@
   <span class="sb-item"><span class="dot" id="sbDot"></span><span id="sbConn">未选择会话</span></span>
   <span class="sb-item" id="sbAddr">—</span>
   <span class="sb-item" id="sbLat">延迟 —</span>
-  <span class="sb-item">UTF-8</span>
   <span class="sb-right">
     <span class="sb-item" id="sbSessCount">会话 0</span>
     <span class="sb-item" id="sbTunCount">隧道 0</span>
@@ -610,7 +611,7 @@
         <label class="fld wide"><span>目标地址（forward 必填）</span><input id="tunTarget" type="text" placeholder="10.10.30.5:3306" autocomplete="off" spellcheck="false"></label>
         <label class="fld wide"><span>上游 SOCKS5（可选）</span><input id="tunUpstream" type="text" placeholder="socks5://127.0.0.1:1080" autocomplete="off" spellcheck="false"></label>
       </div>
-      <div class="mc-sub" id="tunHint" style="margin:8px 0 0">监听地址留空时使用默认端口。</div>
+      <div class="mc-sub" id="tunHint" style="margin:8px 0 0"></div>
     </div>
     <div class="mc-foot">
       <span class="hint" id="tunTestHint"></span>
@@ -781,20 +782,18 @@
 <div class="modal" id="pasteModal" hidden role="dialog" aria-modal="true" aria-label="粘贴确认">
   <div class="modal-card">
     <div class="mc-head">
-      <span class="mc-title">粘贴确认</span>
-      <span class="mc-badge">安全粘贴</span>
+      <span class="mc-title">粘贴多行命令</span>
       <button class="mc-close" type="button" data-paste-close aria-label="关闭">×</button>
     </div>
     <div class="mc-body">
-      <div class="mc-sub" id="pasteSummary">剪贴板不可读时可直接在下方粘贴。</div>
-      <textarea class="paste-code paste-edit" id="pasteInput" spellcheck="false" placeholder="在此粘贴命令（每行一条）"></textarea>
+      <div class="mc-sub" id="pasteSummary" hidden></div>
+      <textarea class="paste-code paste-edit" id="pasteInput" spellcheck="false" placeholder="每行一条命令"></textarea>
       <div class="mc-meta" id="pasteMeta"></div>
     </div>
     <div class="mc-foot">
-      <span class="hint">逐行执行，不会自动拼接</span>
       <span class="grow"></span>
       <button class="btn ghost sm" type="button" data-paste-close>取消</button>
-      <button class="btn sm" id="pasteOnly" type="button">仅粘贴到输入框</button>
+      <button class="btn sm" id="pasteOnly" type="button">仅填入预输入</button>
       <button class="btn primary sm" id="pasteRun" type="button">粘贴并运行</button>
     </div>
   </div>
@@ -809,7 +808,7 @@
     </div>
     <div class="mc-body">
       <div class="mc-sub" id="askDesc" hidden></div>
-      <label class="fld" id="askField"><span id="askLabel"></span><input id="askInput" type="text" spellcheck="false" autocomplete="off"/></label>
+      <label class="fld" id="askField"><span id="askLabel"></span><input id="askInput" type="text" spellcheck="false" autocomplete="off"/><div class="ask-sugg" id="askSugg" hidden></div></label>
     </div>
     <div class="mc-foot">
       <span class="grow"></span>
@@ -822,6 +821,9 @@
 <input type="file" id="fsFileInput" multiple hidden/>
 <input type="file" id="ftpFileInput" hidden/>
 
+<datalist id="askSuggestList"></datalist>
+<div class="ctxmenu" id="ctxMenu" hidden role="menu" aria-label="上下文菜单"></div>
+<div id="extModalRoot"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="/assets/xterm/xterm.min.js"></script>

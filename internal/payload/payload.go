@@ -49,6 +49,9 @@ type Client struct {
 	timeout time.Duration
 	ua      string
 	adapter Adapter
+	// bridgeOS caches the OS name detected for the command-channel file
+	// bridge (linux / windows) on this client instance.
+	bridgeOSName string
 }
 
 // NewClient creates a payload client for a session.
@@ -188,6 +191,9 @@ func (c *Client) Test(ctx context.Context) (model.TestResult, error) {
 		return model.TestResult{OK: false, LatencyMs: lat, Message: err.Error()}, nil
 	}
 	caps := append([]string(nil), c.adapter.Capabilities()...)
+	if c.cmdBridgeEnabled() {
+		caps = []string{"exec", "file", "file:cmd"}
+	}
 	return model.TestResult{
 		OK:           true,
 		LatencyMs:    lat,

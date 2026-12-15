@@ -193,7 +193,51 @@
   /* ============================================================
    * 全局状态
    * ============================================================ */
-  const defaultSettings = { theme: 'light', aiMode: 'visible', offline: false, rawAddr: '127.0.0.1:9222', rawEnabled: false, terminalFontSize: 13 };
+  const EXT_MODULES = [
+    { id: 'overview', name: '会话概况', desc: '会话信息与快捷操作', tag: '核心' },
+    { id: 'caps', name: '能力与升级', desc: '能力与升级入口', tag: '核心' },
+    { id: 'stable', name: '稳定 Shell', desc: '转为反向 / 正向稳定 Shell', tag: '' },
+    { id: 'tty', name: '终端固化', desc: '检测与固化 TTY', tag: '' },
+    { id: 'snippets', name: '快捷命令', desc: '命令速查与填入', tag: '', defaultOff: true },
+    { id: 'tunnels', name: '隧道与回连', desc: '隧道状态与复制', tag: '' },
+    { id: 'activity', name: '最近活动', desc: '最近审计记录', tag: '' }
+  ];
+  const EXT_ICON = {
+    note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4"/></svg>',
+    pulse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12 2.5-6h5"/></svg>',
+    folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9.5Z"/></svg>',
+    tunnel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17a7 7 0 0 1 0-10M17 7a7 7 0 0 1 0 10"/><circle cx="12" cy="12" r="2.2"/></svg>',
+    rev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13 2.5L5 13.5h6l-1 8 9-11.5h-6l1-7.5Z"/></svg>',
+    layers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.5L3.5 8 12 12.5 20.5 8 12 3.5Z"/><path d="M3.5 12.5L12 17l8.5-4.5M3.5 17L12 21.5 20.5 17"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="M13.5 6.5l3 3"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9 7V4.8h6V7M7 7l.8 12h8.4L17 7"/></svg>',
+    play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M8 5.5v13l10.5-6.5L8 5.5Z"/></svg>',
+    up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>'
+  };
+  function extDefaultPanelConfig() {
+    const enabled = {};
+    EXT_MODULES.forEach(m => { enabled[m.id] = !m.defaultOff; });
+    return { order: EXT_MODULES.map(m => m.id), enabled };
+  }
+  function normalizeExtPanelCfg(cfg) {
+    const def = extDefaultPanelConfig();
+    cfg = cfg && typeof cfg === 'object' ? cfg : {};
+    const known = new Set(EXT_MODULES.map(m => m.id));
+    const order = [];
+    (Array.isArray(cfg.order) ? cfg.order : []).forEach(id => {
+      if (known.has(id) && order.indexOf(id) < 0) order.push(id);
+    });
+    EXT_MODULES.forEach(m => { if (order.indexOf(m.id) < 0) order.push(m.id); });
+    const enabled = {};
+    EXT_MODULES.forEach(m => {
+      enabled[m.id] = (cfg.enabled && typeof cfg.enabled[m.id] === 'boolean') ? cfg.enabled[m.id] : def.enabled[m.id];
+    });
+    return { order, enabled };
+  }
+  const defaultSettings = { theme: 'light', aiMode: 'visible', offline: false, rawAddr: '127.0.0.1:9222', rawEnabled: false, terminalFontSize: 13, extPanel: extDefaultPanelConfig() };
   const state = {
     booted: false,
     version: '', dataDir: '', mode: '',
@@ -204,9 +248,21 @@
     rawLog: [],
     currentId: null,
     page: 'work', workView: 'term',
+    extOpen: true,
+    extTty: new Map(),
+    extSnippets: [
+      { cat: '信息收集', text: 'id; uname -a; hostname -I', label: '基础环境' },
+      { cat: '信息收集', text: 'cat /etc/hosts; cat /etc/passwd | tail -n 5', label: '主机信息' },
+      { cat: '信息收集', text: 'php -v; php -i | grep -E "disable_functions|open_basedir"', label: 'PHP 配置' },
+      { cat: '网络', text: 'ss -lntp || netstat -lntp', label: '监听端口' },
+      { cat: '网络', text: 'ip addr 2>/dev/null || ifconfig', label: '网卡地址' },
+      { cat: '文件', text: 'find /var/www -maxdepth 3 -type f -name "*.conf" 2>/dev/null', label: '查找配置' },
+      { cat: '权限', text: 'sudo -n -l 2>/dev/null; find / -perm -4000 -type f 2>/dev/null | head', label: '权限线索' }
+    ],
     cwdBySession: new Map(),
     files: [], filesLoadedFor: null, filesLoading: false, filesErr: '', selFile: null,
-    termHist: new Map(), revBuf: new Map(), selfExec: new Map(),
+    termHist: new Map(), revBuf: new Map(), selfExec: new Map(), cmdHist: new Map(),
+    termLine: '', cmdIdx: -1, screenLoading: new Set(),
     latency: new Map(),
     xfers: [], xferSeq: 0,
     activeSvcId: null,
@@ -264,7 +320,7 @@
     off.setAttribute('aria-pressed', String(!!s.offline));
     $('#setOfflineVal').textContent = s.offline ? '开启' : '关闭';
     $('#setDataDir').textContent = state.dataDir || '—';
-    $('#setMode').textContent = state.mode === 'desktop' ? 'Wails 桌面' : (state.mode === 'headless' ? '无头 HTTP（headless）' : '—');
+    $('#setMode').textContent = state.mode === 'desktop' ? '桌面端' : (state.mode === 'headless' ? 'HTTP 服务' : '—');
     const ver = 'Logos ' + (state.version || '');
     $('#setVersion').textContent = ver;
     $('#sbVer').textContent = ver.trim();
@@ -499,6 +555,12 @@
       t.setAttribute('aria-selected', String(on));
     });
     $$('.wv').forEach(v => { v.hidden = v.id !== 'view-' + name; });
+    if (name === 'term') {
+      const cur = currentSession();
+      if (cur && isStableShell(cur)) {
+        requestAnimationFrame(() => { fitXterm(); if (xterm && !preInputOpen()) { try { xterm.focus(); } catch (e) { /* ignore */ } } });
+      }
+    }
     if (name === 'tunnels') renderTunnels();
     if (name === 'files') {
       if (state.currentId && state.filesLoadedFor !== state.currentId) loadFilesForCurrent(true, { fallbackDot: true });
@@ -511,13 +573,66 @@
    * 会话模型辅助
    * ============================================================ */
   function currentSession() { return state.sessions.find(s => s.id === state.currentId) || null; }
-  function isReverse(s) { return !!s && (s.kind === 'reverse' || s.lang === 'shell'); }
+  function isBind(s) { return !!s && s.kind === 'bind'; }
+  function isHTTPChannel(s) { return isBind(s) && !!(s.extra && s.extra.transport === 'http'); }
+  function isReverse(s) { return !!s && (s.kind === 'reverse' || (s.lang === 'shell' && s.kind !== 'bind')); }
+  function isStableShell(s) { return isReverse(s) || isBind(s); }
+  function shellTypeInfo(s) {
+    if (!s) return { key: '', label: '—', cls: '', short: '—' };
+    if (isReverse(s)) return { key: 'reverse', label: '反向 Shell', cls: 'rev', short: '反' };
+    if (isBind(s)) return { key: 'bind', label: isHTTPChannel(s) ? '正向 Shell · HTTP' : '正向 Shell', cls: 'bind', short: '正' };
+    if (s.kind === 'listener') return { key: 'listener', label: '监听', cls: 'lst', short: '监' };
+    return { key: 'webshell', label: 'WebShell', cls: 'ws', short: 'Web' };
+  }
+  function shellTypeTagHtml(s) {
+    const t = shellTypeInfo(s);
+    const cls = t.key === 'webshell' ? 'shell-ws' : (t.key === 'reverse' ? 'shell-rev' : (t.key === 'bind' ? 'shell-bind' : ''));
+    return '<span class="tag ' + cls + '" style="height:18px;line-height:16px;font-size:9.5px;padding:0 6px">' + esc(t.label) + '</span>';
+  }
+  function originSessionOf(s) {
+    if (!s || !s.extra || !s.extra.originSessionId) return null;
+    return state.sessions.find(x => x.id === s.extra.originSessionId) || null;
+  }
   function isWebshell(s) { return !!s && s.kind === 'webshell'; }
+  function stableAgentProto(s) {
+    const raw = s && s.extra ? s.extra.agentProto : '';
+    const n = parseInt(raw, 10);
+    return Number.isFinite(n) ? n : 0;
+  }
+  function stableFileSupported(s) {
+    return isStableShell(s) && stableAgentProto(s) >= 3;
+  }
+  function stableFileEnabled(s) {
+    return stableFileSupported(s) && !!(s.extra && s.extra.fileEnabled === '1');
+  }
+  function sessionHasBridge(s) {
+    return !!s && (s.capabilities || []).includes('file:cmd') && !!(s.extra && s.extra.cmdBridge === '1');
+  }
+  function sessionHasFile(s) {
+    if (!s) return false;
+    if (isStableShell(s)) return stableFileEnabled(s);
+    if (!isWebshell(s)) return false;
+    const caps = s.capabilities || [];
+    if (caps.includes('file') || caps.includes('file:cmd')) return true;
+    if (caps.length === 0) {
+      // Legacy sessions may lack capabilities; cmd_* and full remain exec-only.
+      return ['mini_raw', 'mini_base64', 'mini_obf', 'logos'].includes(s.payload);
+    }
+    return false;
+  }
   function sessionCwd(s) {
     if (!s) return '/';
-    if (isReverse(s)) return '~';
+    if (isStableShell(s)) return '~';
     if (!state.cwdBySession.has(s.id)) state.cwdBySession.set(s.id, '/var/www/html');
     return state.cwdBySession.get(s.id);
+  }
+  function fileCwd(s) {
+    if (!s) return '/';
+    if (isStableShell(s)) {
+      if (!state.cwdBySession.has(s.id)) state.cwdBySession.set(s.id, '.');
+      return state.cwdBySession.get(s.id);
+    }
+    return sessionCwd(s);
   }
   function stateInfo(s) {
     const st = (s && s.state) || 'offline';
@@ -528,7 +643,7 @@
   }
   function levelOf(s) {
     if (!s) return '';
-    if (isReverse(s)) return '反向 Shell';
+    if (isStableShell(s)) return '';
     const caps = s.capabilities || [];
     if (caps.includes('pty')) return 'L2 原生 Shell';
     if (caps.includes('tunnel')) return 'L2 原生 Shell';
@@ -565,9 +680,10 @@
   }
   function promptHtml(s) {
     if (!s) return '<span class="ps1">logos</span>:<span class="pwd">~</span><span class="sig">$ </span>';
-    if (isReverse(s)) {
+    if (isStableShell(s)) {
       const h = hostOf(s.url) !== '—' ? hostOf(s.url) : (s.name || s.id);
-      return '<span class="ps1">shell@' + esc(h) + '</span>:<span class="pwd">~</span><span class="sig">$ </span>';
+      const who = isBind(s) ? 'bind' : 'shell';
+      return '<span class="ps1">' + who + '@' + esc(h) + '</span>:<span class="pwd">~</span><span class="sig">$ </span>';
     }
     return '<span class="ps1">www-data@' + esc(s.name || s.id) + '</span>:<span class="pwd">' + esc(sessionCwd(s)) + '</span><span class="sig">$ </span>';
   }
@@ -697,15 +813,14 @@
   const ICO_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6 3.5h7.5L18 8v12.5H6z"/><path d="M13.5 3.5V8H18"/></svg>';
 
   function sessionKind(s) {
-    if (isReverse(s)) return { cls: 'rev', text: '反连' };
-    const lang = String(s.lang || '').toLowerCase();
-    if (lang === 'jsp') return { cls: 'jsp', text: 'JSP' };
-    if (lang === 'aspx') return { cls: 'warn', text: 'ASPX' };
-    return { cls: 'php', text: (lang || 'php').toUpperCase() };
+    const t = shellTypeInfo(s);
+    if (isReverse(s)) return { cls: 'rev', text: '反向' };
+    if (isBind(s)) return { cls: 'bind', text: '正向' };
+    return { cls: 'ws', text: 'Web' };
   }
   function sessionLabel(s) {
     const name = s.name || s.id;
-    if (isReverse(s)) return name;
+    if (isStableShell(s)) return name;
     const h = hostOf(s.url);
     if (h && h !== '—' && !String(name).includes(h) && s.kind !== 'reverse') return h + ' · ' + name;
     return name;
@@ -771,8 +886,14 @@
         b.dataset.node = 'session';
         b.appendChild(el('span', 'dot ' + st.dot));
         b.appendChild(el('span', 'kind ' + k.cls, k.text));
-        b.appendChild(el('span', 'nm', sessionLabel(s)));
-        b.title = (s.name || s.id) + ' · ' + (s.url || '') + ' · ' + st.text;
+        const wrap = el('span', 'sn-wrap');
+        wrap.appendChild(el('span', 'nm', sessionLabel(s)));
+        if (s.note) {
+          wrap.appendChild(el('span', 'sn-note', s.note));
+          b.classList.add('has-note');
+        }
+        b.appendChild(wrap);
+        b.title = (s.name || s.id) + ' · ' + (s.url || '') + ' · ' + st.text + (s.note ? '\n备注：' + s.note : '');
         box.appendChild(b);
         (bySession.get(s.id) || []).forEach(t => box.appendChild(tunnelNode(t, s.id, 'lvl2', false)));
       });
@@ -786,7 +907,7 @@
     const s = currentSession();
     if (!s) {
       $('#hName').textContent = '未选择会话';
-      ['hLang', 'hState', 'hLevel'].forEach(id => { $('#' + id).hidden = true; });
+      ['hType', 'hLang', 'hState', 'hLevel'].forEach(id => { const el = $('#' + id); if (el) el.hidden = true; });
       $('#hDot').className = 'dot';
       $('#hAddr').textContent = '—';
       $('#hCaps').innerHTML = '';
@@ -800,14 +921,23 @@
       $('#sbDot').className = 'dot';
       $('#sbAddr').textContent = '—';
       $('#sbLat').textContent = '延迟 —';
+      $('#hNoteLine').hidden = true;
+      renderExtensionPanel();
       return;
     }
     const st = stateInfo(s);
     const lv = levelOf(s);
     $('#hName').textContent = s.name || s.id;
+    const ti = shellTypeInfo(s);
+    const typeEl = $('#hType');
+    if (typeEl) {
+      typeEl.hidden = false;
+      typeEl.textContent = ti.label;
+      typeEl.className = 'tag ' + (ti.key === 'webshell' ? 'shell-ws' : (ti.key === 'reverse' ? 'shell-rev' : (ti.key === 'bind' ? 'shell-bind' : '')));
+    }
     const lang = $('#hLang');
     lang.hidden = false;
-    lang.textContent = isReverse(s) ? 'SHELL' : String(s.lang || 'php').toUpperCase();
+    lang.textContent = isStableShell(s) ? 'SHELL' : String(s.lang || 'php').toUpperCase();
     const hs = $('#hState');
     hs.hidden = false;
     hs.textContent = st.text;
@@ -820,16 +950,19 @@
       ? (s.capabilities || []).map(c => '<span class="cap"><i></i>' + esc(c) + '</span>').join(' ')
       : '<span class="faint">未探测能力</span>';
     const lat = state.latency.get(s.id);
-    $('#hLat').textContent = (lat !== undefined ? '延迟 ' + lat + ' ms · ' : '') + 'UTF-8';
+    $('#hLat').textContent = lat !== undefined ? '延迟 ' + lat + ' ms' : '';
     $('#fsSess').textContent = s.name || s.id;
     $('#wvSess').textContent = (s.name || s.id) + (lv ? ' · ' + lv : '');
     $('#wvTunSess').textContent = s.name || s.id;
     $('#wvSvcSess').textContent = s.name || s.id;
     $('#crumbGroup').textContent = String(s.group || '').trim() || '会话';
-    $('#sbConn').textContent = (isReverse(s) ? '反向 Shell · ' : '已连接 ') + (s.name || s.id);
+    $('#sbConn').textContent = (isStableShell(s) ? shellTypeInfo(s).label + ' · ' : '已连接 ') + (s.name || s.id);
     $('#sbDot').className = 'dot ' + st.dot;
     $('#sbAddr').textContent = urlDisplay(s);
     $('#sbLat').textContent = '延迟 ' + (lat !== undefined ? lat + ' ms' : '—');
+    $('#hNoteLine').hidden = false;
+    $('#hNote').textContent = s.note || '添加备注…';
+    renderExtensionPanel();
   }
   function updateCounts() {
     const online = state.sessions.filter(s => s.state === 'online').length;
@@ -838,7 +971,9 @@
     $('#wsDot').className = 'dot ' + (online ? 'ok' : '');
     $('#sbSessCount').textContent = '会话 ' + state.sessions.length;
     const cur = currentSession();
-    $('#tabFilesCount').textContent = String(isWebshell(cur) ? state.files.length : 0);
+    $('#tabFilesCount').textContent = String(sessionHasFile(cur) ? state.files.length : 0);
+    const tabFiles = $('.wvtab[data-wv-tab="files"]');
+    if (tabFiles) tabFiles.classList.toggle('need-upgrade', !!cur && isWebshell(cur) && !sessionHasFile(cur));
     $('#tabTunCount').textContent = String(tunnelsForView().length);
     $('#tabSvcCount').textContent = String(state.services.length);
     const running = state.tunnels.filter(t => t.state === 'running').length;
@@ -853,6 +988,7 @@
     const s = state.sessions.find(x => x.id === id);
     if (!s) return;
     const changed = state.currentId !== id;
+    if (changed) { state.termLine = ''; state.cmdIdx = -1; closePreInput(); }
     state.currentId = id;
     state.selFile = null;
     renderTree();
@@ -1094,12 +1230,11 @@
   async function testSession(id) {
     const s = state.sessions.find(x => x.id === id);
     const label = s ? (s.name || s.id) : id;
-    toast('正在测试连接：' + label + '…');
     try {
       const tr = await rpc('TestSession', id);
       if (tr && typeof tr.latencyMs === 'number') state.latency.set(id, tr.latencyMs);
       const ok = !!(tr && tr.ok);
-      toast((ok ? '连接正常：' : '连接失败：') + label + (tr && tr.message ? ' · ' + tr.message : '') + (tr && tr.latencyMs ? ' · ' + tr.latencyMs + ' ms' : ''));
+      toast((ok ? '连接正常：' : '连接失败：') + label + (tr && tr.message ? ' · ' + tr.message : ''));
       await loadSessions({ silent: true });
       return tr;
     } catch (e) {
@@ -1112,7 +1247,7 @@
     if (!s) return;
     const ok = await askModal({
       title: '删除连接',
-      desc: '将删除会话「' + (s.name || s.id) + '」（' + (s.url || id) + '）。关联隧道会停止；反向 Shell 的当前连接会断开。',
+      desc: '删除会话「' + (s.name || s.id) + '」？关联隧道将一并停止。',
       input: false,
       okText: '删除',
       danger: true
@@ -1137,15 +1272,213 @@
   async function onEditSession() {
     const s = currentSession();
     if (!s) { toast('请先选择会话'); return; }
-    if (isReverse(s)) { await deleteSessionById(s.id); return; }
+    if (isStableShell(s)) { await deleteSessionById(s.id); return; }
     openConnModal(s);
   }
 
   /* ============================================================
    * 终端
    * ============================================================ */
-  const COMPOSER_MAX = 112;
   const inputEl = $('#cmdInput');
+  let xterm = null;
+  let xtermBoundSession = null;
+  let xtermRenderedLen = 0;
+  let xtermFontSize = 0;
+  let xtermProbeEl = null;
+  let xtermResizeTimer = null;
+  let stableWriteChain = Promise.resolve();
+
+  function stableWrite(sid, data) {
+    if (!sid || data === '' || data == null) return stableWriteChain;
+    stableWriteChain = stableWriteChain
+      .then(() => {
+        const cur = state.sessions.find(x => x.id === sid);
+        if (!cur || cur.state !== 'online') return null;
+        return rpc('WriteSession', sid, data);
+      })
+      .catch(e => {
+        const msg = (e && e.message) ? e.message : String(e);
+        const cur = state.sessions.find(x => x.id === sid);
+        const stale = msg.indexOf('已断开') >= 0 || msg.indexOf('not found') >= 0 || msg.indexOf('no active connection') >= 0 || msg.indexOf('is closed') >= 0;
+        if (cur && stale) {
+          cur.state = 'offline';
+          cur.updatedAt = Date.now();
+          renderTree();
+          renderHeader();
+          renderExtensionPanel();
+          const now = Date.now();
+          if (!state.stableOfflineToastAt || now - state.stableOfflineToastAt > 1500) {
+            state.stableOfflineToastAt = now;
+            toast('发送失败：' + msg);
+          }
+          return;
+        }
+        toast('发送失败：' + msg);
+      });
+    return stableWriteChain;
+  }
+  function scheduleTermResize(sid, cols, rows) {
+    clearTimeout(xtermResizeTimer);
+    xtermResizeTimer = setTimeout(() => {
+      const s = state.sessions.find(x => x.id === sid);
+      if (!s || !isStableShell(s) || s.state !== 'online') return;
+      rpc('ResizeSession', sid, cols, rows).catch(() => {});
+    }, 160);
+  }
+  function xtermCellSize() {
+    const fs = xtermFontSize || Math.max(11, Number(state.settings.terminalFontSize) || 13);
+    if (!xtermProbeEl) {
+      xtermProbeEl = document.createElement('span');
+      xtermProbeEl.style.cssText = 'position:fixed;left:-9999px;top:-9999px;visibility:hidden;white-space:pre;font-family:"Cascadia Mono",Consolas,"JetBrains Mono",monospace;line-height:1.2;letter-spacing:0;';
+      document.body.appendChild(xtermProbeEl);
+    }
+    xtermProbeEl.style.fontSize = fs + 'px';
+    xtermProbeEl.textContent = 'MMMMMMMMMMMMMMMMMMMM';
+    const r = xtermProbeEl.getBoundingClientRect();
+    return { w: Math.max(1, r.width / 20), h: Math.max(1, r.height) };
+  }
+  function ensureXterm() {
+    if (xterm) return xterm;
+    if (!window.Terminal) return null;
+    const el = $('#xterm');
+    if (!el) return null;
+    xtermFontSize = Math.max(11, Number(state.settings.terminalFontSize) || 13);
+    xterm = new window.Terminal({
+      cursorBlink: true,
+      cursorStyle: 'block',
+      fontFamily: '"Cascadia Mono", Consolas, "JetBrains Mono", monospace',
+      fontSize: xtermFontSize,
+      lineHeight: 1.2,
+      letterSpacing: 0,
+      scrollback: 5000,
+      convertEol: false,
+      allowTransparency: false,
+      theme: {
+        background: '#0e0d0b', foreground: '#e6ddcd', cursor: '#ef8a66', cursorAccent: '#0e0d0b',
+        selectionBackground: 'rgba(239,106,69,.38)',
+        black: '#1c1a16', red: '#ef8a66', green: '#8fcca3', yellow: '#e6c07a', blue: '#82b4dc',
+        magenta: '#b3a6ff', cyan: '#7fd0ca', white: '#e6ddcd',
+        brightBlack: '#8d8373', brightRed: '#f7a98e', brightGreen: '#a9e0bb', brightYellow: '#f0d294',
+        brightBlue: '#a6cbe8', brightMagenta: '#c9beff', brightCyan: '#9de2dd', brightWhite: '#fff8f0'
+      }
+    });
+    xterm.open(el);
+    xterm.onData(data => {
+      const s = currentSession();
+      if (!s || !isStableShell(s)) return;
+      if (s.state !== 'online') { toast(shellTypeInfo(s).label + ' 已断开'); return; }
+      stableWrite(s.id, data);
+    });
+    xterm.onResize(({ cols, rows }) => {
+      const s = currentSession();
+      if (s && isStableShell(s) && xtermBoundSession === s.id) {
+        scheduleTermResize(s.id, cols, rows);
+      }
+    });
+    el.addEventListener('mouseup', () => {
+      setTimeout(() => {
+        if (!xterm) return;
+        const sel = xterm.getSelection ? xterm.getSelection() : '';
+        if (sel) copyText(sel, '已复制选中内容');
+      }, 0);
+    });
+    return xterm;
+  }
+  function measureXtermCell() {
+    try {
+      const core = xterm && xterm._core;
+      const d = core && core._renderService && core._renderService.dimensions;
+      if (d && d.css && d.css.cell && d.css.cell.width > 1 && d.css.cell.height > 1) {
+        return { w: d.css.cell.width, h: d.css.cell.height };
+      }
+    } catch (e) { /* ignore */ }
+    try {
+      const scr = $('#xterm') && $('#xterm').querySelector('.xterm-screen');
+      if (scr && xterm && xterm.cols > 0 && xterm.rows > 0) {
+        const r = scr.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) return { w: r.width / xterm.cols, h: r.height / xterm.rows };
+      }
+    } catch (e) { /* ignore */ }
+    return xtermCellSize();
+  }
+  function fitXterm() {
+    if (!xterm) return;
+    const wrap = $('#xtermWrap');
+    if (!wrap || wrap.hidden) return;
+    const rect = wrap.getBoundingClientRect();
+    if (rect.width < 40 || rect.height < 24) return;
+    const cell = measureXtermCell();
+    const cols = Math.max(20, Math.floor((rect.width - 2) / cell.w));
+    const rows = Math.max(5, Math.floor((rect.height - 2) / cell.h));
+    if (cols !== xterm.cols || rows !== xterm.rows) xterm.resize(cols, rows);
+  }
+  async function loadStableScreen(sid) {
+    if (!sid || state.screenLoading.has(sid)) return;
+    state.screenLoading.add(sid);
+    try {
+      const txt = await rpc('Screen', sid, 4000);
+      if (!txt) return;
+      const cur = state.revBuf.get(sid) || '';
+      if (cur) return;
+      state.revBuf.set(sid, txt);
+      if (state.currentId === sid && xterm && xtermBoundSession === sid) {
+        xterm.write(txt);
+        xtermRenderedLen = txt.length;
+      }
+    } catch (e) { /* ignore */ } finally { state.screenLoading.delete(sid); }
+  }
+  function mountStableXterm(s) {
+    const wrap = $('#xtermWrap');
+    if (wrap) wrap.hidden = false;
+    const term = $('#term');
+    if (term) term.classList.add('xterm-active');
+    const xt = ensureXterm();
+    if (!xt) { toast('终端组件未加载'); return; }
+    if (xtermBoundSession !== s.id) {
+      xtermBoundSession = s.id;
+      xt.reset();
+      const buf = state.revBuf.get(s.id) || '';
+      xtermRenderedLen = buf.length;
+      if (buf) xt.write(buf);
+      else loadStableScreen(s.id);
+    } else {
+      const buf = state.revBuf.get(s.id) || '';
+      if (xtermRenderedLen > buf.length) {
+        xtermRenderedLen = buf.length;
+        xt.reset();
+        if (buf) xt.write(buf);
+      } else if (buf.length > xtermRenderedLen) {
+        xt.write(buf.slice(xtermRenderedLen));
+        xtermRenderedLen = buf.length;
+      }
+    }
+    requestAnimationFrame(() => {
+      fitXterm();
+      if (state.page === 'work' && state.workView === 'term' && !preInputOpen()) {
+        try { xt.focus(); } catch (e) { /* ignore */ }
+      }
+    });
+  }
+  function sendStableKey(e, s) {
+    if (!s || s.state !== 'online') return;
+    let data = '';
+    const k = e.key;
+    if (k === 'Enter') data = '\r';
+    else if (k === 'Backspace') data = '\x7f';
+    else if (k === 'Tab') data = '\t';
+    else if (k === 'Escape') data = '\x1b';
+    else if (k === 'ArrowUp') data = '\x1b[A';
+    else if (k === 'ArrowDown') data = '\x1b[B';
+    else if (k === 'ArrowRight') data = '\x1b[C';
+    else if (k === 'ArrowLeft') data = '\x1b[D';
+    else if (k === 'Home') data = '\x1b[H';
+    else if (k === 'End') data = '\x1b[F';
+    else if (k && k.length === 1) data = k;
+    if (!data) return;
+    e.preventDefault();
+    if (xterm) { try { xterm.focus(); } catch (err) { /* ignore */ } }
+    stableWrite(s.id, data);
+  }
 
   function intentText(it) {
     if (!it) return '';
@@ -1253,32 +1586,37 @@
   function renderTerm() {
     const s = currentSession();
     const box = $('#termBlocks');
-    box.innerHTML = '';
-    const revPanel = $('#revPanel');
+    const xwrap = $('#xtermWrap');
+    const lp = $('#livePrompt');
     const live = $('#termLive').parentElement;
     const term = $('#term');
     if (!s) {
       $('#termLive').textContent = '未选择会话';
       live.classList.add('off');
-      revPanel.hidden = true;
-      $('#livePrompt').innerHTML = '';
-      $('#composerPrompt').innerHTML = promptHtml(null);
+      box.hidden = false; box.innerHTML = '';
+      if (xwrap) xwrap.hidden = true;
+      term.classList.remove('xterm-active');
+      if (lp) { lp.hidden = false; lp.innerHTML = ''; }
       return;
     }
-    const hist = state.termHist.get(s.id) || [];
-    hist.forEach(rec => box.appendChild(blockEl(rec)));
-    if (isReverse(s)) {
-      revPanel.hidden = false;
-      $('#revOut').textContent = state.revBuf.get(s.id) || '';
-      $('#termLive').textContent = '反向 Shell · ' + (s.state === 'online' ? '事件流已连接' : '已断开');
+    if (isStableShell(s)) {
+      $('#termLive').textContent = shellTypeInfo(s).label + ' · ' + (s.state === 'online' ? '在线' : '离线');
       live.classList.toggle('off', s.state !== 'online');
-    } else {
-      revPanel.hidden = true;
-      $('#termLive').textContent = (levelOf(s) || 'WebShell') + ' · HTTP 通道';
-      live.classList.remove('off');
+      box.innerHTML = '';
+      box.hidden = true;
+      if (lp) { lp.hidden = true; lp.innerHTML = ''; }
+      mountStableXterm(s);
+      return;
     }
-    $('#livePrompt').innerHTML = promptHtml(s) + '<span class="cursor"></span>';
-    $('#composerPrompt').innerHTML = promptHtml(s);
+    $('#termLive').textContent = shellTypeInfo(s).label;
+    live.classList.remove('off');
+    if (xwrap) xwrap.hidden = true;
+    term.classList.remove('xterm-active');
+    box.hidden = false;
+    box.innerHTML = '';
+    (state.termHist.get(s.id) || []).forEach(rec => box.appendChild(blockEl(rec)));
+    if (lp) lp.hidden = false;
+    renderLivePrompt();
     term.scrollTop = term.scrollHeight;
     fillIntents();
   }
@@ -1288,18 +1626,20 @@
     const s = currentSession();
     if (!s) { toast('请先选择或新建连接'); return; }
     const prompt = promptHtml(s);
-    if (isReverse(s)) {
-      if (s.state !== 'online') { toast('反向 Shell 已断开'); return; }
+    if (isStableShell(s)) {
+      rememberCmd(s, cmd);
+      if (s.state !== 'online') { toast(shellTypeInfo(s).label + ' 已断开'); return; }
       try {
+        // 稳定 Shell 的输入回显和输出都由远端 PTY 事件流带回，这里不再生成
+        // 本地命令块，避免每条命令在终端顶部重复渲染一份冗余内容。
         await rpc('WriteSession', s.id, cmd + '\n');
-        addTermBlock(s, { cmd, prompt, stdout: '（已发送到反向 Shell，输出见下方输出流）', exitCode: 0, durationMs: 0 });
       } catch (e) {
-        addTermBlock(s, { cmd, prompt, isErr: true, exitCode: -1, errText: '发送失败：' + (e.message || e) });
         toast('发送失败：' + (e.message || e));
       }
       return;
     }
     if (!isWebshell(s)) { toast('该会话类型不支持命令执行'); return; }
+    rememberCmd(s, cmd);
     const key = s.id + '|' + cmd;
     state.selfExec.set(key, Date.now() + 6000);
     const rec = addTermBlock(s, { cmd, prompt, pending: true });
@@ -1324,27 +1664,132 @@
       scheduleTimelineRefresh();
     }
   }
+  function rememberCmd(s, cmd) {
+    if (!s || !cmd) return;
+    const list = state.cmdHist.get(s.id) || [];
+    if (list[list.length - 1] !== cmd) list.push(cmd);
+    while (list.length > 100) list.shift();
+    state.cmdHist.set(s.id, list);
+  }
+  function cmdHistory(s) {
+    if (!s) return [];
+    const list = (state.cmdHist.get(s.id) || []).slice();
+    (state.termHist.get(s.id) || []).forEach(r => {
+      const c = String(r.cmd || '');
+      if (c && list[list.length - 1] !== c) list.push(c);
+    });
+    return list;
+  }
+  function renderLivePrompt() {
+    const lp = $('#livePrompt');
+    if (!lp) return;
+    const s = currentSession();
+    if (!s) { lp.innerHTML = ''; return; }
+    const line = state.termLine || '';
+    lp.innerHTML = promptHtml(s) + '<span class="live-input">' + esc(line) + '</span><span class="cursor"></span>';
+    const term = $('#term');
+    if (term) term.scrollTop = term.scrollHeight;
+  }
+  function setTermLine(v) {
+    state.termLine = String(v == null ? '' : v);
+    renderLivePrompt();
+  }
+  function onTermKey(e) {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter') { e.preventDefault(); sendTermLine(); return; }
+    if (e.key === 'Backspace') { e.preventDefault(); setTermLine(Array.from(state.termLine || '').slice(0, -1).join('')); return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); stepHistory(-1); return; }
+    if (e.key === 'ArrowDown') { e.preventDefault(); stepHistory(1); return; }
+    if (e.key === 'Escape') { if (state.termLine) { e.preventDefault(); setTermLine(''); } return; }
+    if (e.key && e.key.length === 1) { e.preventDefault(); setTermLine((state.termLine || '') + e.key); }
+  }
+  function stepHistory(dir) {
+    const s = currentSession();
+    const list = cmdHistory(s);
+    if (!list.length) return;
+    if (typeof state.cmdIdx !== 'number' || state.cmdIdx < -1 || state.cmdIdx > list.length) state.cmdIdx = -1;
+    if (state.cmdIdx === -1) state.cmdIdx = list.length;
+    state.cmdIdx = Math.max(0, Math.min(list.length, state.cmdIdx + dir));
+    if (state.cmdIdx >= list.length) { state.cmdIdx = -1; setTermLine(''); return; }
+    setTermLine(list[state.cmdIdx]);
+  }
+  async function sendTermLine() {
+    const cmd = String(state.termLine || '').replace(/\s+$/, '');
+    if (!cmd.trim()) return;
+    state.termLine = '';
+    state.cmdIdx = -1;
+    renderLivePrompt();
+    if (!currentSession()) { toast('请先选择会话'); return; }
+    await runCommand(cmd);
+  }
+  function preInputOpen() {
+    const panel = $('#preInput');
+    return !!panel && !panel.hidden;
+  }
+  function openPreInput(prefill) {
+    const s = currentSession();
+    if (!s) { toast('请先选择会话'); return; }
+    const panel = $('#preInput');
+    if (!panel) return;
+    if (!preInputOpen() && state.termLine) {
+      if (prefill == null) prefill = state.termLine;
+      state.termLine = '';
+      renderLivePrompt();
+    }
+    if (prefill != null) inputEl.value = String(prefill);
+    panel.hidden = false;
+    const btn = $('#preInputBtn');
+    if (btn) btn.classList.add('on');
+    const view = $('#view-term');
+    if (view) view.classList.add('preinput-open');
+    autoGrow();
+    setTimeout(() => {
+      try {
+        inputEl.focus();
+        const n = inputEl.value.length;
+        inputEl.setSelectionRange(n, n);
+      } catch (e) { /* ignore */ }
+    }, 0);
+  }
+  function closePreInput() {
+    const panel = $('#preInput');
+    if (!panel || panel.hidden) return;
+    panel.hidden = true;
+    const btn = $('#preInputBtn');
+    if (btn) btn.classList.remove('on');
+    const view = $('#view-term');
+    if (view) view.classList.remove('preinput-open');
+    if (document.activeElement === inputEl) inputEl.blur();
+  }
   function submitInput() {
     const v = inputEl.value.replace(/\s+$/, '');
     if (!v.trim()) return;
     inputEl.value = '';
     autoGrow();
+    closePreInput();
     runCommand(v);
   }
   function autoGrow() {
+    if (!inputEl) return;
     inputEl.style.height = 'auto';
-    const h = Math.min(inputEl.scrollHeight, COMPOSER_MAX);
+    const h = Math.min(inputEl.scrollHeight, 150);
     inputEl.style.height = h + 'px';
-    inputEl.style.overflowY = inputEl.scrollHeight > COMPOSER_MAX ? 'auto' : 'hidden';
+    inputEl.style.overflowY = inputEl.scrollHeight > 150 ? 'auto' : 'hidden';
   }
   function setInputValue(v) {
-    inputEl.value = v;
-    autoGrow();
-    inputEl.focus();
+    openPreInput(v == null ? '' : v);
   }
   function onTermClick(e) {
     const btn = e.target.closest('[data-act]');
-    if (!btn) return;
+    if (!btn) {
+      /* 点击终端空白或命令文本即进入终端输入态；选中文字时不抢焦点以便复制 */
+      const sel = window.getSelection();
+      if (sel && String(sel).length > 0) return;
+      const ae = document.activeElement;
+      if (ae && ae !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) ae.blur();
+      return;
+    }
     const blk = btn.closest('.blk');
     if (!blk) return;
     const act = btn.dataset.act;
@@ -1367,17 +1812,16 @@
   }
   function appendRev(sid, text) {
     if (!sid || !text) return;
+    text = String(text);
     let buf = state.revBuf.get(sid) || '';
-    buf += String(text);
-    if (buf.length > 200000) buf = buf.slice(-150000);
+    buf += text;
+    if (buf.length > 400000) buf = buf.slice(-300000);
     state.revBuf.set(sid, buf);
-    if (state.currentId === sid) {
+    if (state.currentId === sid && xterm && xtermBoundSession === sid) {
       const s = currentSession();
-      if (s && isReverse(s)) {
-        const out = $('#revOut');
-        out.textContent = buf;
-        const term = $('#term');
-        term.scrollTop = term.scrollHeight;
+      if (s && isStableShell(s)) {
+        xterm.write(text);
+        xtermRenderedLen += text.length;
       }
     }
   }
@@ -1397,12 +1841,9 @@
     const { clean, stripped } = cleanPaste(rawText);
     pasteRaw = clean;
     const lines = clean.split('\n').filter(l => l.trim());
-    const pipes = (clean.match(/\|/g) || []).length;
-    const quotes = (clean.match(/['"]/g) || []).length;
-    $('#pasteSummary').innerHTML = lines.length
-      ? '检测到 <b>' + lines.length + ' 行</b>内容，含 <b>' + pipes + '</b> 处管道与 <b>' + quotes + '</b> 处引号，<b>不会自动执行</b>。'
-      : '剪贴板不可读时可直接在下方粘贴（每行一条命令）。';
-    $('#pasteMeta').textContent = '长度 ' + clean.length + ' 字符 · 已剥离 ' + stripped + ' 个控制符' + (currentSession() ? ' · 目标 ' + (currentSession().name || currentSession().id) : '');
+    $('#pasteSummary').textContent = lines.length ? '检测到 ' + lines.length + ' 行' : '';
+    $('#pasteSummary').hidden = !lines.length;
+    $('#pasteMeta').textContent = currentSession() ? '目标 ' + (currentSession().name || currentSession().id) : '';
   }
   async function openPasteModal() {
     pasteModal.hidden = false;
@@ -1508,13 +1949,13 @@
   function loadFilesForCurrent(isSwitch, opts) {
     const s = currentSession();
     if (!s) { state.files = []; state.filesLoadedFor = null; state.filesErr = ''; renderFiles(); return; }
-    if (!isWebshell(s)) {
+    if (!sessionHasFile(s)) {
       state.files = []; state.filesLoadedFor = s.id; state.filesErr = ''; state.filesLoading = false;
       renderFiles(); updateCounts();
       return;
     }
     opts = opts || {};
-    const cwd = sessionCwd(s);
+    const cwd = fileCwd(s);
     const token = ++filesReqSeq;
     state.filesLoading = true;
     state.filesErr = '';
@@ -1547,14 +1988,14 @@
   function refreshFiles() {
     const s = currentSession();
     if (!s) { toast('请先选择会话'); return; }
-    if (!isWebshell(s)) { toast('当前会话不支持文件管理'); return; }
+    if (!sessionHasFile(s)) { renderFiles(); return; }
     state.filesLoadedFor = null;
     loadFilesForCurrent(false, { fallbackDot: false });
   }
   function navigateFiles(path) {
     const s = currentSession();
     if (!s) return;
-    if (!isWebshell(s)) { toast('当前会话不支持文件管理'); return; }
+    if (!sessionHasFile(s)) { renderFiles(); return; }
     state.cwdBySession.set(s.id, normPath(path));
     state.files = []; state.filesErr = ''; state.selFile = null; state.filesLoadedFor = null;
     state.filesLoading = true;
@@ -1619,7 +2060,18 @@
     const table = $('#filesTable'), crumbs = $('#filesCrumbs'), filesSel = $('#filesSel'), dl = $('#filesDownloadSel');
     tree.innerHTML = ''; pathBox.innerHTML = ''; foot.textContent = '—';
     dl.disabled = true;
+    const filesView = $('#view-files');
+    const upsell = $('#filesUpsell');
+    const bridgeBanner = $('#xpBridgeBanner');
+    const stableFileBanner = $('#xpStableFileBanner');
+    const resetFileModes = () => {
+      if (filesView) filesView.classList.remove('unsupported');
+      if (upsell) { upsell.hidden = true; upsell.innerHTML = ''; }
+      if (bridgeBanner) bridgeBanner.hidden = true;
+      if (stableFileBanner) stableFileBanner.hidden = true;
+    };
     if (!s) {
+      resetFileModes();
       const msg = '<div class="empty"><b>未选择会话</b>从左侧会话树选择或新建连接</div>';
       tree.innerHTML = msg;
       table.innerHTML = msg;
@@ -1628,18 +2080,69 @@
       renderXfers();
       return;
     }
-    if (!isWebshell(s)) {
-      const msg = isReverse(s)
-        ? '<div class="empty"><b>反向 Shell 会话</b>文件管理适用于 WebShell 连接；反向 Shell 请在终端页执行命令</div>'
-        : '<div class="empty"><b>不支持文件管理</b>当前会话类型：' + esc(s.kind || s.lang || '—') + '</div>';
+    if (isStableShell(s)) {
+      if (!stableFileSupported(s)) {
+        resetFileModes();
+        const msg = '<div class="empty">当前稳定 Shell 代理不支持文件管理，请重新生成稳定 Shell</div>';
+        tree.innerHTML = msg;
+        table.innerHTML = msg;
+        crumbs.innerHTML = '';
+        filesSel.innerHTML = '<span class="faint">—</span>';
+        renderXfers();
+        return;
+      }
+      if (!stableFileEnabled(s)) {
+        resetFileModes();
+        if (filesView) filesView.classList.add('unsupported');
+        if (upsell) {
+          upsell.hidden = false;
+          upsell.innerHTML = '<div class="up-card"><div class="up-top"><div class="up-ico">' + EXT_ICON.layers + '</div><div style="min-width:0">'
+            + '<div class="up-eyebrow">' + esc(shellTypeInfo(s).label) + '</div>'
+            + '<h2>文件管理已关闭</h2>'
+            + '<p>按需开启，减少文件请求对稳定连接的影响。</p>'
+            + '</div></div>'
+            + '<div class="up-actions" style="margin-top:16px">'
+            + '<button class="btn primary" type="button" data-xp-act="stable-files-on">开启文件管理</button>'
+            + '</div></div>';
+        }
+        tree.innerHTML = '<div class="side-upsell"><b>文件管理已关闭</b><span>开启后可管理目标文件</span>'
+          + '<button class="btn primary sm" type="button" data-xp-act="stable-files-on">开启</button></div>';
+        table.innerHTML = '';
+        pathBox.innerHTML = '';
+        crumbs.innerHTML = '';
+        foot.textContent = '已关闭';
+        filesSel.innerHTML = '<span class="faint">文件管理已关闭</span>';
+        dl.disabled = true;
+        renderXfers();
+        return;
+      }
+    } else if (!isWebshell(s)) {
+      resetFileModes();
+      const msg = '<div class="empty">当前会话不支持文件管理</div>';
       tree.innerHTML = msg;
       table.innerHTML = msg;
       crumbs.innerHTML = '';
       filesSel.innerHTML = '<span class="faint">—</span>';
       renderXfers();
       return;
+    } else if (!sessionHasFile(s)) {
+      resetFileModes();
+      if (filesView) filesView.classList.add('unsupported');
+      if (bridgeBanner) bridgeBanner.hidden = true;
+      if (upsell) { upsell.hidden = false; upsell.innerHTML = filesUpsellHtml(s); }
+      tree.innerHTML = sideUpsellHtml(s);
+      pathBox.innerHTML = '';
+      crumbs.innerHTML = '';
+      foot.textContent = '仅命令执行';
+      filesSel.innerHTML = '<span class="faint">升级后可管理文件</span>';
+      dl.disabled = true;
+      renderXfers();
+      return;
     }
-    const cwd = sessionCwd(s);
+    resetFileModes();
+    if (bridgeBanner) bridgeBanner.hidden = !sessionHasBridge(s);
+    if (stableFileBanner) stableFileBanner.hidden = !isStableShell(s);
+    const cwd = fileCwd(s);
     renderCrumbs(pathBox, cwd, 'fs');
     renderCrumbs(crumbs, cwd, 'files');
     const loaded = state.filesLoadedFor === s.id;
@@ -1652,14 +2155,14 @@
       tree.innerHTML = msg;
       table.innerHTML = msg;
     } else {
-      if (cwd !== '/') tree.appendChild(upRow());
+      if (cwd !== '/' && cwd !== '.') tree.appendChild(upRow());
       state.files.forEach((e, i) => tree.appendChild(sideRow(e, i, cwd)));
-      if (!state.files.length && cwd === '/') tree.innerHTML = '<div class="empty">目录为空</div>';
+      if (!state.files.length && (cwd === '/' || cwd === '.')) tree.innerHTML = '<div class="empty">目录为空</div>';
       table.innerHTML = '';
       const head = el('div', 'frow head');
       ['名称', '大小', '权限', '修改时间', '操作'].forEach(t => head.appendChild(el('span', '', t)));
       table.appendChild(head);
-      if (cwd !== '/') {
+      if (cwd !== '/' && cwd !== '.') {
         const r = el('div', 'frow');
         const nm = el('span', 'fname');
         const ico = el('span', ''); ico.innerHTML = ICO_DIR; nm.appendChild(ico.firstChild);
@@ -1676,7 +2179,7 @@
       state.files.forEach((e, i) => table.appendChild(fileRow(e, i, cwd)));
       if (!state.files.length) {
         const d = el('div', 'empty');
-        d.innerHTML = '<b>目录为空</b>可上传文件或新建文件夹';
+        d.textContent = '目录为空';
         table.appendChild(d);
       }
     }
@@ -1690,15 +2193,15 @@
       n.classList.toggle('sel', !!sel && Number(n.dataset.fsIdx) === sel.idx);
     });
     const foot = $('#fsSel'), filesSel = $('#filesSel'), dl = $('#filesDownloadSel');
-    if (!s || !isWebshell(s) || !sel || !sel.entry) {
-      foot.textContent = isWebshell(s) ? '未选择文件' : '—';
+    if (!s || !sessionHasFile(s) || !sel || !sel.entry) {
+      foot.textContent = sessionHasFile(s) ? '未选择文件' : '—';
       filesSel.innerHTML = '<span class="faint">未选择文件</span>';
       dl.disabled = true;
       return;
     }
     const e = sel.entry;
     const dir = e.type === 'dir';
-    const p = entryPath(e, sessionCwd(s));
+    const p = entryPath(e, fileCwd(s));
     const meta = (dir ? '目录' : fmtSize(e.size)) + (e.perm ? ' · ' + e.perm : '');
     foot.textContent = p + ' · ' + meta;
     filesSel.innerHTML = '<b>' + esc(p) + '</b><span>·</span><span>' + esc(meta) + '</span>' + (e.modTime ? '<span>·</span><span>' + esc(e.modTime) + '</span>' : '');
@@ -1714,7 +2217,7 @@
     const s = currentSession();
     if (!e || !s) return;
     selectFileIdx(idx);
-    const p = entryPath(e, sessionCwd(s));
+    const p = entryPath(e, fileCwd(s));
     if (isDirEntry(e)) navigateFiles(p);
     else editRemoteFile(e, p);
   }
@@ -1790,11 +2293,11 @@
   async function mkdirRemote() {
     const s = currentSession();
     if (!s) { toast('请先选择会话'); return; }
-    if (!isWebshell(s)) { toast('当前会话不支持文件管理'); return; }
-    const name = await askModal({ title: '新建文件夹', label: '文件夹名称（位于 ' + sessionCwd(s) + '）', placeholder: 'uploads', value: '' });
+    if (!sessionHasFile(s)) { toast('当前会话未开启文件管理'); return; }
+    const name = await askModal({ title: '新建文件夹', label: '文件夹名称（位于 ' + fileCwd(s) + '）', placeholder: 'uploads', value: '' });
     if (name === null || name === undefined) return;
     if (!name || /[\\/]/.test(name) || name === '.' || name === '..') { toast('名称无效（不能包含路径分隔符）'); return; }
-    const path = joinPath(sessionCwd(s), name);
+    const path = joinPath(fileCwd(s), name);
     try {
       await rpc('Mkdir', s.id, path);
       toast('已创建目录 ' + path);
@@ -1806,9 +2309,9 @@
   async function uploadFiles(files) {
     const s = currentSession();
     if (!s) { toast('请先选择会话'); return; }
-    if (!isWebshell(s)) { toast('当前会话不支持文件上传'); return; }
+    if (!sessionHasFile(s)) { toast('当前会话未开启文件管理'); return; }
     if (!files || !files.length) return;
-    const cwd = sessionCwd(s);
+    const cwd = fileCwd(s);
     let okCount = 0, failCount = 0;
     for (const f of Array.from(files)) {
       if (f.size > 24 * 1024 * 1024) {
@@ -1833,9 +2336,9 @@
   }
   function onFilesTableClick(e) {
     const s = currentSession();
-    if (!s || !isWebshell(s)) return;
+    if (!s || !sessionHasFile(s)) return;
     const up = e.target.closest('[data-file-up]');
-    if (up) { navigateFiles(parentPath(sessionCwd(s))); return; }
+    if (up) { navigateFiles(parentPath(fileCwd(s))); return; }
     const act = e.target.closest('[data-file-act]');
     if (act) {
       const row = act.closest('[data-fs-idx]');
@@ -1843,7 +2346,7 @@
       const idx = Number(row.dataset.fsIdx);
       const entry = state.files[idx];
       if (!entry) return;
-      const p = entryPath(entry, sessionCwd(s));
+      const p = entryPath(entry, fileCwd(s));
       if (act.dataset.fileAct === 'open') navigateFiles(p);
       else if (act.dataset.fileAct === 'download') downloadRemoteFile(entry, p);
       else if (act.dataset.fileAct === 'edit') editRemoteFile(entry, p);
@@ -1855,21 +2358,21 @@
   }
   function onFilesTableDbl(e) {
     const s = currentSession();
-    if (!s || !isWebshell(s)) return;
+    if (!s || !sessionHasFile(s)) return;
     const row = e.target.closest('[data-fs-idx]');
     if (!row) return;
     openEntry(Number(row.dataset.fsIdx));
   }
   function onFsTreeClick(e) {
     const s = currentSession();
-    if (!s || !isWebshell(s)) return;
-    if (e.target.closest('[data-fs-up]')) { navigateFiles(parentPath(sessionCwd(s))); return; }
+    if (!s || !sessionHasFile(s)) return;
+    if (e.target.closest('[data-fs-up]')) { navigateFiles(parentPath(fileCwd(s))); return; }
     const row = e.target.closest('[data-fs-idx]');
     if (row) selectFileIdx(Number(row.dataset.fsIdx));
   }
   function onFsTreeDbl(e) {
     const s = currentSession();
-    if (!s || !isWebshell(s)) return;
+    if (!s || !sessionHasFile(s)) return;
     const row = e.target.closest('[data-fs-idx]');
     if (row) openEntry(Number(row.dataset.fsIdx));
   }
@@ -1911,7 +2414,7 @@
     const stats = el('div', 'tc-stats');
     const s1 = el('span'); s1.appendChild(document.createTextNode('连接 ')); s1.appendChild(el('b', '', String(t.connections || 0))); stats.appendChild(s1);
     const s2 = el('span'); s2.appendChild(document.createTextNode('端口 ')); s2.appendChild(el('b', '', t.listenAddr || '—')); stats.appendChild(s2);
-    const s3 = el('span'); s3.appendChild(document.createTextNode('状态 ')); s3.appendChild(el('b', '', t.state || 'stopped')); stats.appendChild(s3);
+    const s3 = el('span'); s3.appendChild(document.createTextNode('状态 ')); s3.appendChild(el('b', '', t.state === 'running' ? '运行中' : '已停止')); stats.appendChild(s3);
     card.appendChild(stats);
     const acts = el('div', 'tc-actions');
     const running = t.state === 'running';
@@ -1936,7 +2439,7 @@
     if (!list.length) {
       const e = el('div', 'empty');
       e.style.gridColumn = '1 / -1';
-      e.innerHTML = '<b>本会话暂无隧道</b>可新建 SOCKS5 代理、本地端口转发或反向监听';
+      e.innerHTML = '<b>本会话暂无隧道</b>';
       grid.appendChild(e);
     }
     list.forEach(t => grid.appendChild(tunnelCard(t)));
@@ -1998,7 +2501,7 @@
       return;
     }
     if (act === 'delete') {
-      const ok = await askModal({ title: '删除隧道', desc: '将删除隧道「' + (t.name || t.id) + '」（' + (t.listenAddr || '') + '），若正在运行会先停止。', input: false, okText: '删除', danger: true });
+      const ok = await askModal({ title: '删除隧道', desc: '删除隧道「' + (t.name || t.id) + '」？', input: false, okText: '删除', danger: true });
       if (!ok) return;
       try {
         await rpc('DeleteTunnel', t.id);
@@ -2035,10 +2538,8 @@
     $('#tunTarget').placeholder = kind === 'forward' ? '10.10.30.5:3306（必填）' : (kind === 'socks5' ? '10.10.30.0/24（可选：允许目标网段）' : '');
     $('#tunTarget').disabled = kind === 'listen';
     $('#tunHint').textContent = kind === 'socks5'
-      ? 'SOCKS5 代理：本机监听端口，经当前会话转发；监听地址留空默认 127.0.0.1:1080。'
-      : (kind === 'forward'
-        ? '本地端口转发：本机监听地址 → 目标地址；目标地址必填，监听地址留空默认 127.0.0.1:13306。'
-        : '反向监听：引擎在监听地址等待目标回连，回连成功会自动创建反向 Shell 会话（监听地址留空默认 0.0.0.0:4455）。');
+      ? '本机监听 → 经会话转发'
+      : (kind === 'forward' ? '本机监听 → 目标地址' : '等待目标回连');
   }
   function openTunModal(kind) {
     $('#tunName').value = '';
@@ -2152,7 +2653,7 @@
     });
     if (!state.services.length) {
       const d = el('div', 'empty');
-      d.innerHTML = '<b>暂无服务连接</b>点击右上角 + 新建连接';
+      d.innerHTML = '<b>暂无服务连接</b>';
       list.appendChild(d);
     }
   }
@@ -2167,7 +2668,7 @@
       $('#svcEmpty').hidden = false;
       $('#svcEmpty').innerHTML = state.services.length
         ? '<b>请选择左侧服务连接</b>'
-        : '<b>暂无服务连接</b>点击右上角「+ 新建连接」，或先保存一个 Redis / MySQL / FTP / SSH 连接';
+        : '<b>暂无服务连接</b>';
       return;
     }
     $('#svcEmpty').hidden = true;
@@ -2214,7 +2715,7 @@
       ops.forEach(op => {
         const b = el('button', 'btn sm', '调用 ' + op[1]); b.type = 'button'; b.dataset.genOp = op[0]; quick.appendChild(b);
       });
-      $('#genSvcOut').textContent = o.out || ('该类型首版提供连通性探测 / 测试连接（TestService）；完整客户端将在后续版本或插件中提供。');
+      $('#genSvcOut').textContent = o.out || '仅支持连通性测试';
     }
   }
   /* ---- Redis ---- */
@@ -2273,7 +2774,7 @@
       $('#rKeyTitle').textContent = '—';
       $('#rKeyType').textContent = '';
       $('#rKeyTtl').textContent = '';
-      $('#rKeyVal').textContent = '选择左侧键查看值，或在下方执行命令';
+      $('#rKeyVal').textContent = '选择键查看值';
     }
   }
   async function selectRedisKey(sv, key) {
@@ -2371,7 +2872,7 @@
     const dbs = o.mysqlDbs || [];
     $('#mysqlDbInfo').textContent = dbs.length + ' 库' + (o.mysqlOpenDb ? ' · ' + o.mysqlOpenDb : '');
     if (!dbs.length) {
-      tree.innerHTML = '<div class="svc-empty">无可见数据库（可在新建连接时填写默认库名）</div>';
+      tree.innerHTML = '<div class="svc-empty">无数据库</div>';
     } else {
       dbs.forEach(db => {
         const open = o.mysqlOpenDb === db;
@@ -2411,7 +2912,7 @@
     }
     const res = o.mysqlResult;
     if (!res) {
-      box.innerHTML = '<div class="svc-empty">选择左侧表或输入 SQL 后点击「执行」</div>';
+      box.innerHTML = '<div class="svc-empty">选择表或输入 SQL 后执行</div>';
       return;
     }
     const d = (res && res.data) || {};
@@ -2590,7 +3091,7 @@
       return;
     }
     if (act === 'delete') {
-      const ok = await askModal({ title: '删除 FTP 条目', desc: '将删除：' + path, input: false, okText: '删除', danger: true });
+      const ok = await askModal({ title: '删除 FTP 条目', desc: '删除「' + path + '」？', input: false, okText: '删除', danger: true });
       if (!ok) return;
       try {
         await rpc('CallService', sv.id, 'delete', { path });
@@ -2708,11 +3209,10 @@
   let ftpUploadTarget = '';
   async function testService(sv) {
     if (!sv) return;
-    toast('正在测试 ' + (sv.name || sv.type) + '…');
     try {
       const tr = await rpc('TestService', sv.id);
       const ok = !!(tr && tr.ok);
-      toast((ok ? '连接成功：' : '连接失败：') + (sv.name || sv.type) + (tr && tr.message ? ' · ' + tr.message : '') + (tr && tr.latencyMs ? ' · ' + tr.latencyMs + ' ms' : ''));
+      toast((ok ? '连接成功：' : '连接失败：') + (sv.name || sv.type) + (tr && tr.message ? ' · ' + tr.message : ''));
       await loadServices({ silent: true });
     } catch (e) {
       toast('测试失败：' + (e.message || e));
@@ -2721,7 +3221,7 @@
   }
   async function deleteService(sv) {
     if (!sv) return;
-    const ok = await askModal({ title: '删除服务连接', desc: '将删除「' + (sv.name || sv.type) + '」（' + (sv.host || '') + ':' + (sv.port || '') + '）。', input: false, okText: '删除', danger: true });
+    const ok = await askModal({ title: '删除服务连接', desc: '删除服务连接「' + (sv.name || sv.type) + '」？', input: false, okText: '删除', danger: true });
     if (!ok) return;
     try {
       await rpc('DeleteService', sv.id);
@@ -3011,7 +3511,7 @@
     if (!state.plugins.length) {
       const d = el('div', 'empty');
       d.style.gridColumn = '1 / -1';
-      d.innerHTML = '<b>暂无插件</b>将插件放入 data/plugins/&lt;id&gt;/plugin.json（含 command 与 actions）即可被发现';
+      d.innerHTML = '<b>暂无插件</b>';
       grid.appendChild(d);
       return;
     }
@@ -3137,7 +3637,7 @@
         addrCell.title = addr;
         row.appendChild(addrCell);
         const langCell = el('span');
-        langCell.appendChild(el('span', 'tag ' + (isReverse(s) ? 'violet' : 'lang'), isReverse(s) ? '反向' : String(s.lang || '—').toUpperCase()));
+        { const sti = shellTypeInfo(s); langCell.appendChild(el('span', 'tag ' + (sti.key === 'webshell' ? 'shell-ws' : (sti.key === 'reverse' ? 'shell-rev' : (sti.key === 'bind' ? 'shell-bind' : 'lang'))), sti.label)); }
         row.appendChild(langCell);
         const stCell = el('span');
         stCell.appendChild(el('span', 'tag ' + st.cls, st.text));
@@ -3167,10 +3667,10 @@
     state.sessions.forEach(s => {
       const st = stateInfo(s);
       const h = hostOf(s.url);
-      const nm = (!isReverse(s) && h !== '—') ? (h + ' · ' + (s.name || s.id)) : (s.name || s.id);
+      const nm = (!isStableShell(s) && h !== '—') ? (h + ' · ' + (s.name || s.id)) : (s.name || s.id);
       items.push({
         name: nm,
-        meta: (isReverse(s) ? '反向 Shell' : String(s.lang || 'shell').toUpperCase() + (s.payload ? ' · ' + s.payload : '')) + (s.group ? ' · ' + s.group : ''),
+        meta: (isStableShell(s) ? shellTypeInfo(s).label : 'WebShell · ' + String(s.lang || 'shell').toUpperCase() + (s.payload ? ' · ' + s.payload : '')) + (s.group ? ' · ' + s.group : ''),
         state: st
       });
     });
@@ -3211,25 +3711,62 @@
       $('#askTitle').textContent = opts.title || '确认';
       if (opts.desc) { desc.hidden = false; desc.textContent = opts.desc; } else desc.hidden = true;
       const isInput = opts.input !== false;
+      const suggBox = $('#askSugg');
+      const suggList = $('#askSuggestList');
+      let renderSugg = () => {};
       if (isInput) {
         field.hidden = false;
         $('#askLabel').textContent = opts.label || '';
         input.value = opts.value || '';
         input.placeholder = opts.placeholder || '';
+        const suggestions = (Array.isArray(opts.suggestions) ? opts.suggestions : [])
+          .map(x => String(x == null ? '' : x).trim()).filter(Boolean);
+        const uniq = Array.from(new Set(suggestions));
+        if (uniq.length && suggBox) {
+          suggList.innerHTML = uniq.map(g => '<option value="' + esc(g) + '"></option>').join('');
+          input.setAttribute('list', 'askSuggestList');
+          renderSugg = () => {
+            const cur = input.value.trim().toLowerCase();
+            const match = uniq.filter(g => g.toLowerCase() !== cur && (!cur || g.toLowerCase().includes(cur)));
+            if (!match.length) { suggBox.hidden = true; suggBox.innerHTML = ''; return; }
+            suggBox.hidden = false;
+            suggBox.innerHTML = '<span class="ask-sugg-t">已有分组</span>' + match
+              .map(g => '<button type="button" class="ask-chip" data-ask-sugg="' + esc(g) + '">' + esc(g) + '</button>').join('');
+          };
+          renderSugg();
+        } else {
+          input.removeAttribute('list');
+          if (suggList) suggList.innerHTML = '';
+          if (suggBox) { suggBox.hidden = true; suggBox.innerHTML = ''; }
+        }
       } else {
         field.hidden = true;
+        input.removeAttribute('list');
+        if (suggList) suggList.innerHTML = '';
+        if (suggBox) { suggBox.hidden = true; suggBox.innerHTML = ''; }
       }
       ok.textContent = opts.okText || '确定';
       ok.className = 'btn primary sm' + (opts.danger ? ' danger' : '');
       m.hidden = false;
       setTimeout(() => { if (isInput) { input.focus(); input.select(); } else ok.focus(); }, 0);
       let done = false;
+      function onSuggClick(e) {
+        const chip = e.target.closest('[data-ask-sugg]');
+        if (!chip) return;
+        e.preventDefault();
+        input.value = chip.getAttribute('data-ask-sugg') || '';
+        input.focus();
+        if (renderSugg) renderSugg();
+      }
+      function onInputForSugg() { if (renderSugg) renderSugg(); }
       function cleanup() {
         ok.removeEventListener('click', onOk);
         cancel.removeEventListener('click', onCancel);
         x.removeEventListener('click', onCancel);
         m.removeEventListener('keydown', onKey);
         m.removeEventListener('mousedown', onBackdrop);
+        input.removeEventListener('input', onInputForSugg);
+        if (suggBox) suggBox.removeEventListener('mousedown', onSuggClick);
       }
       function finish(val) {
         if (done) return;
@@ -3245,6 +3782,8 @@
         else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel(); }
       }
       function onBackdrop(e) { if (e.target === m) onCancel(); }
+      input.addEventListener('input', onInputForSugg);
+      if (suggBox) suggBox.addEventListener('mousedown', onSuggClick);
       ok.addEventListener('click', onOk);
       cancel.addEventListener('click', onCancel);
       x.addEventListener('click', onCancel);
@@ -3332,13 +3871,28 @@
         handleTerminalExec(evt);
       }
       scheduleTimelineRefresh();
-    } else if (kind === 'reverse') {
-      if (evt.action === 'connected') toast('反向 Shell 已回连：' + (evt.text || ''));
+    } else if (kind === 'reverse' || kind === 'bind') {
+      const label = kind === 'bind' ? '正向 Shell' : '反向 Shell';
+      if (evt.action === 'connected') toast(label + (kind === 'bind' ? ' 已连接：' : ' 已回连：') + (evt.text || ''));
       else if (evt.action === 'disconnected' && evt.text) toast(evt.text);
       scheduleSessionsRefresh();
       scheduleTunnelsRefresh();
       scheduleTimelineRefresh();
     } else if (kind === 'session') {
+      if (evt.action === 'upgrade-step') {
+        handleUpgradeStepEvent(evt);
+        return;
+      }
+      if (evt.action === 'stable-step') {
+        handleStableStepEvent(evt);
+        return;
+      }
+      if (evt.action === 'stabilize') {
+        scheduleSessionsRefresh();
+        scheduleTunnelsRefresh();
+        scheduleTimelineRefresh();
+        return;
+      }
       scheduleSessionsRefresh();
       scheduleTimelineRefresh();
     } else if (kind === 'tunnel') {
@@ -3387,6 +3941,11 @@
       $('#winMin').addEventListener('click', () => call('WindowMinimise'));
       $('#winMax').addEventListener('click', () => call('WindowToggleMaximise'));
       $('#winClose').addEventListener('click', () => call('Quit'));
+      const topbar = $('.topbar');
+      if (topbar) topbar.addEventListener('dblclick', e => {
+        if (e.target.closest('button,input,select,textarea,a')) return;
+        call('WindowToggleMaximise');
+      });
     } else {
       wc.hidden = true;
     }
@@ -3402,6 +3961,7 @@
     state.dataDir = b.dataDir || '';
     state.mode = b.mode || '';
     state.settings = Object.assign({}, defaultSettings, b.settings || {});
+    state.settings.extPanel = normalizeExtPanelCfg(state.settings.extPanel);
     state.raw = Object.assign({ enabled: false, endpoint: '', token: '', mode: state.settings.aiMode }, b.raw || {});
     root.dataset.theme = state.settings.theme === 'dark' ? 'dark' : 'light';
     renderSettings();
@@ -3462,9 +4022,1120 @@
   }
 
   /* ============================================================
+   * Shell 扩展面板 / 右键菜单 / Shell 升级 / 命令桥 / 备注
+   * ============================================================ */
+  let upgCtx = null;
+  let stableRunning = false;
+  let extRenderedSession = '';
+  let ctxHandlers = {};
+
+  function jsRandHex3() {
+    const a = '0123456789abcdef';
+    let s = '';
+    for (let i = 0; i < 6; i++) s += a[(Math.random() * 16) | 0];
+    return s;
+  }
+  function jsRandPwd() {
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    let s = '';
+    for (let i = 0; i < 12; i++) s += abc[(Math.random() * abc.length) | 0];
+    return s;
+  }
+
+  function filesUpsellHtml(s) {
+    return '<div class="up-card">'
+      + '<div class="up-top"><div class="up-ico">' + EXT_ICON.layers + '</div><div style="min-width:0">'
+      + '<div class="up-eyebrow">仅命令执行 · ' + esc(s.payload || 'cmd') + '</div>'
+      + '<h2>升级 Shell 后可管理文件</h2>'
+      + '<p>支持文件管理与加密通道，原地切换当前会话。</p>'
+      + '</div></div>'
+      + '<div class="up-actions" style="margin-top:16px">'
+      + '<button class="btn primary" type="button" data-xp-act="upgrade">' + EXT_ICON.bolt + ' 升级 Shell</button>'
+      + '<button class="btn ghost" type="button" data-xp-act="bridge">启用命令桥（降级）</button>'
+      + '</div>'
+      + '</div>';
+  }
+  function sideUpsellHtml(s) {
+    return '<div class="side-upsell"><b>仅命令执行</b><span>升级后可管理文件</span>'
+      + '<button class="btn primary sm" type="button" data-xp-act="upgrade">升级</button></div>';
+  }
+
+  async function patchSessionMeta(id, patch, okMsg) {
+    try {
+      const saved = await rpc('PatchSession', id, patch);
+      const idx = state.sessions.findIndex(s => s.id === id);
+      if (saved && idx >= 0) state.sessions[idx] = saved;
+      renderTree();
+      renderHeader();
+      updateCounts();
+      if (okMsg) toast(okMsg);
+      scheduleTimelineRefresh();
+      return saved;
+    } catch (e) {
+      toast('保存失败：' + (e.message || e));
+      return null;
+    }
+  }
+
+  /* ---------- 扩展弹窗基础 ---------- */
+  function openExtModal(innerHtml, cls) {
+    const root = $('#extModalRoot');
+    root.innerHTML = '<div class="ext-modal" id="extModalBackdrop"><div class="modal-card ' + (cls || 'mid') + '">' + innerHtml + '</div></div>';
+    const back = $('#extModalBackdrop');
+    back.addEventListener('mousedown', e => { if (e.target === back) closeExtModal(); });
+    $$('[data-xm-close]', root).forEach(b => b.addEventListener('click', closeExtModal));
+  }
+  function closeExtModal() {
+    if ((upgCtx && upgCtx.running) || stableRunning) return;
+    const root = $('#extModalRoot');
+    if (root) root.innerHTML = '';
+    upgCtx = null;
+  }
+
+  function openNoteModal(s) {
+    s = s || currentSession();
+    if (!s) { toast('请先选择会话'); return; }
+    openExtModal(
+      '<div class="mc-head"><span class="mc-title">编辑备注</span><span class="mc-badge">' + esc(s.name || s.id) + '</span><button class="mc-close" type="button" data-xm-close>×</button></div>'
+      + '<div class="mc-body"><label class="fld"><textarea id="extNoteInput" placeholder="入口机 · 已拿 www-data · 可写 /uploads">' + esc(s.note || '') + '</textarea></label></div>'
+      + '<div class="mc-foot"><span class="hint">最多 2000 字</span><span class="grow"></span>'
+      + '<button class="btn ghost sm" type="button" data-xm-close>取消</button>'
+      + '<button class="btn primary sm" id="extNoteSave" type="button">保存备注</button></div>',
+      'mid noanim'
+    );
+    const input = $('#extNoteInput');
+    setTimeout(() => { if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); } }, 0);
+    $('#extNoteSave').addEventListener('click', async () => {
+      const val = String($('#extNoteInput').value || '').trim().slice(0, 2000);
+      const saved = await patchSessionMeta(s.id, { note: val }, '备注已保存');
+      if (saved) {
+        renderExtensionPanel();
+        closeExtModal();
+      }
+    });
+  }
+
+  async function renameSession(s) {
+    const name = await askModal({ title: '重命名会话', label: '名称', value: s.name || '', placeholder: '例如 web-02', okText: '保存' });
+    if (name === null || name === undefined) return;
+    if (!String(name).trim()) { toast('名称不能为空'); return; }
+    await patchSessionMeta(s.id, { name: String(name).trim() }, '已重命名为 ' + String(name).trim());
+    renderTerm();
+  }
+  function existingGroups() {
+    const seen = new Set();
+    const list = [];
+    state.sessions.forEach(x => {
+      const g = String(x.group || '').trim();
+      if (g && !seen.has(g)) { seen.add(g); list.push(g); }
+    });
+    return list;
+  }
+  async function moveSessionGroup(s) {
+    const groups = existingGroups().filter(g => g !== String(s.group || '').trim());
+    const group = await askModal({
+      title: '移动到分组',
+      label: '分组名称（留空表示未分组）',
+      value: s.group || '',
+      placeholder: groups.length ? '选择已有分组或输入新分组' : '例如 攻防演练 · 2026',
+      okText: '移动',
+      suggestions: groups,
+    });
+    if (group === null || group === undefined) return;
+    const target = String(group).trim();
+    if (target === String(s.group || '').trim()) return;
+    await patchSessionMeta(s.id, { group: target }, target ? '已移动到「' + target + '」' : '已移出分组');
+  }
+
+  /* ---------- 右键菜单 ---------- */
+  function hideCtxMenu() {
+    const m = $('#ctxMenu');
+    if (m) { m.hidden = true; m.innerHTML = ''; }
+    ctxHandlers = {};
+  }
+  function showCtxMenu(x, y, items) {
+    const m = $('#ctxMenu');
+    if (!m) return;
+    let html = '';
+    ctxHandlers = {};
+    items.forEach(it => {
+      if (it.sep) { html += '<div class="ctx-sep"></div>'; return; }
+      if (it.head) { html += '<div class="ctx-head">' + esc(it.head) + '</div>'; return; }
+      const id = it.id || ('m' + Math.random().toString(36).slice(2));
+      if (it.action) ctxHandlers[id] = it.action;
+      html += '<button type="button" class="ctx-item' + (it.danger ? ' danger' : '') + '" role="menuitem" data-mi="' + esc(id) + '"' + (it.disabled ? ' disabled' : '') + '>'
+        + (it.icon || '') + '<span>' + esc(it.label) + '</span>' + (it.k ? '<span class="k">' + esc(it.k) + '</span>' : '') + '</button>';
+    });
+    m.innerHTML = html;
+    m.hidden = false;
+    m.style.left = '0px'; m.style.top = '0px';
+    const w = m.offsetWidth, h = m.offsetHeight;
+    m.style.left = Math.max(8, Math.min(x, window.innerWidth - w - 8)) + 'px';
+    m.style.top = Math.max(8, Math.min(y, window.innerHeight - h - 8)) + 'px';
+  }
+  function initCtxMenuClicks() {
+    const m = $('#ctxMenu');
+    if (!m || m.dataset.bound) return;
+    m.dataset.bound = '1';
+    m.addEventListener('click', e => {
+      const btn = e.target.closest('[data-mi]');
+      if (!btn || btn.disabled) return;
+      const fn = ctxHandlers[btn.dataset.mi];
+      hideCtxMenu();
+      if (fn) { try { fn(); } catch (err) { toast(String(err.message || err)); } }
+    });
+  }
+
+  async function renameFileEntry(idx) {
+    const s = currentSession();
+    const e = state.files[idx];
+    if (!s || !e) return;
+    const p = entryPath(e, fileCwd(s));
+    const name = await askModal({ title: '重命名', label: '新名称（位于 ' + parentPath(p) + '）', value: e.name || '', okText: '重命名' });
+    if (name === null || name === undefined) return;
+    const nn = String(name).trim();
+    if (!nn || /[\\/]/.test(nn) || nn === '.' || nn === '..') { toast('名称无效（不能包含路径分隔符）'); return; }
+    try {
+      await rpc('RenameFile', s.id, p, joinPath(parentPath(p), nn));
+      toast('已重命名为 ' + nn);
+      refreshFiles();
+    } catch (err) {
+      toast('重命名失败：' + (err.message || err));
+    }
+  }
+
+  function openSessionCtxMenu(x, y, s) {
+    selectSession(s.id);
+    const canUpgrade = s.payload === 'cmd_get' || s.payload === 'cmd_post';
+    const items = [
+      { head: (s.name || s.id) + ' · ' + hostOf(s.url) },
+      { id: 'select', label: '设为当前会话', icon: EXT_ICON.play, action: () => { selectSession(s.id); showPage('work'); } },
+      { id: 'rename', label: '重命名…', icon: EXT_ICON.edit, action: () => renameSession(s) },
+      { id: 'note', label: '编辑备注…', icon: EXT_ICON.note, action: () => openNoteModal(s) },
+      { id: 'group', label: '移动到分组…', icon: EXT_ICON.folder, action: () => moveSessionGroup(s) },
+      { sep: true },
+      { id: 'test', label: '测试连接', icon: EXT_ICON.pulse, action: () => testSession(s.id) },
+      { id: 'copyurl', label: '复制 URL', icon: EXT_ICON.copy, action: () => copyText(s.url || '', '已复制 URL') },
+      { id: 'ext', label: '打开扩展面板', icon: EXT_ICON.layers, action: () => { state.extOpen = true; persistExtOpen(); renderExtensionPanel(); } }
+    ];
+    if (canUpgrade) items.push({ id: 'upgrade', label: '升级 Shell…', icon: EXT_ICON.bolt, action: () => openUpgradeModal(s) });
+    items.push({ sep: true });
+    items.push({ id: 'del', label: '删除连接', icon: EXT_ICON.trash, danger: true, action: () => deleteSessionById(s.id) });
+    showCtxMenu(x, y, items);
+  }
+  function openFileCtxMenu(x, y, idx) {
+    const s = currentSession();
+    const e = state.files[idx];
+    if (!s || !e) return;
+    const p = entryPath(e, fileCwd(s));
+    const isDir = isDirEntry(e);
+    const items = [
+      { head: e.name || p },
+      { id: 'open', label: isDir ? '打开目录' : '编辑文件', icon: EXT_ICON.edit, action: () => openEntry(idx) },
+      isDir ? null : { id: 'dl', label: '下载', icon: EXT_ICON.copy, action: () => downloadRemoteFile(e, p) },
+      { id: 'copypath', label: '复制路径', icon: EXT_ICON.copy, action: () => copyText(p, '已复制路径') },
+      { sep: true },
+      { id: 'rename', label: '重命名…', icon: EXT_ICON.edit, action: () => renameFileEntry(idx) },
+      { id: 'del', label: '删除', icon: EXT_ICON.trash, danger: true, action: () => deleteRemoteFile(e, p) }
+    ].filter(Boolean);
+    showCtxMenu(x, y, items);
+  }
+  function openTunnelCtxMenu(x, y, t) {
+    const items = [
+      { head: t.name || t.id },
+      { id: 'open', label: '打开隧道页签', icon: EXT_ICON.tunnel, action: () => { showPage('work'); showWorkView('tunnels'); } },
+      { id: 'copy', label: '复制监听地址', icon: EXT_ICON.copy, action: () => copyText(t.listenAddr || '', '已复制监听地址') }
+    ];
+    showCtxMenu(x, y, items);
+  }
+  function openBlockCtxMenu(x, y, blk) {
+    const cmdEl = blk.querySelector('.cmd');
+    const outEl = blk.querySelector('.out');
+    const cmd = cmdEl ? cmdEl.textContent : '';
+    const out = outEl ? outEl.textContent : '';
+    const items = [
+      { head: '命令块' },
+      { id: 'copy-cmd', label: '复制命令', icon: EXT_ICON.copy, action: () => copyText(cmd, '已复制命令') },
+      { id: 'copy-out', label: '复制输出', icon: EXT_ICON.copy, action: () => copyText(out, '已复制输出') },
+      { id: 'copy-both', label: '复制命令 + 输出', icon: EXT_ICON.copy, action: () => copyText(cmd + '\n' + out, '已复制命令与输出') },
+      { id: 'rerun', label: '重跑', icon: EXT_ICON.play, action: () => { if (cmd.trim()) runCommand(cmd); } }
+    ];
+    showCtxMenu(x, y, items);
+  }
+  function onGlobalContextMenu(e) {
+    if (e.target.closest('input,textarea,[contenteditable]')) return;
+    const xw = e.target.closest('#xtermWrap');
+    if (xw) {
+      e.preventDefault();
+      const s = currentSession();
+      const sel = xterm && xterm.getSelection ? xterm.getSelection() : '';
+      showCtxMenu(e.clientX, e.clientY, [
+        { head: '终端' + (s ? ' · ' + (s.name || s.id) : '') },
+        { id: 'tx-copy', label: '复制选中', icon: EXT_ICON.copy, disabled: !sel, action: () => copyText(sel, '已复制选中内容') },
+        { id: 'tx-paste', label: '粘贴', icon: EXT_ICON.edit, action: () => {
+          if (!s) return;
+          if (!navigator.clipboard || !navigator.clipboard.readText) { toast('剪贴板不可用，请用 Ctrl+V'); return; }
+          navigator.clipboard.readText().then(t => { if (t) { stableWrite(s.id, t); if (xterm) xterm.focus(); } }, err => toast('读取剪贴板失败：' + (err.message || err)));
+        } },
+        { sep: true },
+        { id: 'tx-clear', label: '清屏', icon: EXT_ICON.trash, action: () => { if (xterm) xterm.clear(); } }
+      ]);
+      return;
+    }
+    const snode = e.target.closest('#sessTree .snode');
+    if (snode) {
+      e.preventDefault();
+      if (snode.dataset.tun) {
+        const t = state.tunnels.find(x => x.id === snode.dataset.tun);
+        if (t) openTunnelCtxMenu(e.clientX, e.clientY, t);
+        return;
+      }
+      if (snode.dataset.session) {
+        const s = state.sessions.find(x => x.id === snode.dataset.session);
+        if (s) openSessionCtxMenu(e.clientX, e.clientY, s);
+      }
+      return;
+    }
+    const frow = e.target.closest('#fsTree .trow[data-fs-idx], #filesTable .frow[data-fs-idx]');
+    if (frow) {
+      e.preventDefault();
+      openFileCtxMenu(e.clientX, e.clientY, Number(frow.dataset.fsIdx));
+      return;
+    }
+    const blk = e.target.closest('#term .blk');
+    if (blk) {
+      e.preventDefault();
+      openBlockCtxMenu(e.clientX, e.clientY, blk);
+      return;
+    }
+    e.preventDefault();
+    hideCtxMenu();
+  }
+
+  /* ---------- 扩展面板 ---------- */
+  function persistExtOpen() {
+    try { localStorage.setItem('logos.extOpen', state.extOpen ? '1' : '0'); } catch (e) {}
+  }
+  function extPayloadTag(s) {
+    const p = s.payload || '';
+    const cls = p === 'logos' ? 'violet' : ((p === 'cmd_get' || p === 'cmd_post') ? 'warn' : (isStableShell(s) ? 'violet' : ''));
+    return '<span class="tag ' + cls + '" style="height:18px;line-height:16px;font-size:9.5px;padding:0 6px">' + esc(p || (isReverse(s) ? 'reverse' : (isBind(s) ? 'bind' : 'php'))) + '</span>';
+  }
+  function extCapsRowsHtml(s) {
+    const rows = [];
+    const isRev = isStableShell(s);
+    rows.push('<div class="xp-cap-row"><span class="xp-cap on"><i></i>可用</span><span class="xp-cap-name">执行</span><span class="xp-cap-desc">' + (isRev ? '原生' : '命令') + '</span></div>');
+    if (isRev) {
+      rows.push('<div class="xp-cap-row"><span class="xp-cap on"><i></i>可用</span><span class="xp-cap-name">交互</span><span class="xp-cap-desc">PTY</span></div>');
+      if (!stableFileSupported(s)) {
+        rows.push('<div class="xp-cap-row"><span class="xp-cap off"><i></i>不可用</span><span class="xp-cap-name">文件</span><span class="xp-cap-desc">需重新生成稳定 Shell</span></div>');
+      } else {
+        const fOn = stableFileEnabled(s);
+        rows.push('<div class="xp-cap-row"><span class="xp-cap ' + (fOn ? 'on' : 'off') + '"><i></i>' + (fOn ? '可用' : '关闭') + '</span><span class="xp-cap-name">文件</span><span class="xp-cap-desc">' + (fOn ? '按需使用' : '未开启') + '</span>'
+          + '<button class="btn sm ghost" style="margin-left:auto;height:20px;padding:0 6px;font-size:9.5px" type="button" data-xp-act="' + (fOn ? 'stable-files-off' : 'stable-files-on') + '">' + (fOn ? '关闭' : '开启') + '</button></div>');
+      }
+    } else if (sessionHasFile(s)) {
+      const bridge = sessionHasBridge(s);
+      rows.push('<div class="xp-cap-row"><span class="xp-cap ' + (bridge ? 'deg' : 'on') + '"><i></i>可用</span><span class="xp-cap-name">文件</span><span class="xp-cap-desc">' + (bridge ? '命令桥' : '原生') + '</span></div>');
+    } else {
+      rows.push('<div class="xp-cap-row"><span class="xp-cap off"><i></i>不可用</span><span class="xp-cap-name">文件</span><span class="xp-cap-desc">需升级</span></div>');
+    }
+    const fixed = !!(s.extra && s.extra.ttyWrapper === 'script');
+    rows.push('<div class="xp-cap-row"><span class="xp-cap ' + (isRev || fixed || (s.extra && s.extra.ttyState === 'fixed') ? 'on' : 'off') + '"><i></i>' + (isRev || fixed || (s.extra && s.extra.ttyState === 'fixed') ? '可用' : '待检测') + '</span><span class="xp-cap-name">TTY</span><span class="xp-cap-desc">' + (isRev ? '原生' : (fixed ? 'script' : '伪终端')) + '</span></div>');
+    rows.push('<div class="xp-cap-row"><span class="xp-cap on"><i></i>可用</span><span class="xp-cap-name">隧道</span><span class="xp-cap-desc">' + tunnelsForView().length + ' 条</span></div>');
+    return rows.join('');
+  }
+  function extUpgradeBlockHtml(s) {
+    const isRev = isStableShell(s);
+    const p = s.payload || '';
+    if (p === 'cmd_get' || p === 'cmd_post') {
+      if (sessionHasBridge(s)) {
+        return '<div class="xp-ok">' + EXT_ICON.check + ' 命令桥 · 降级</div>'
+          + '<div style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" data-xp-act="upgrade">' + EXT_ICON.bolt + ' 升级 Shell</button>'
+          + '<button class="btn sm ghost" type="button" data-xp-act="bridge-off">退出</button></div>';
+      }
+      return '<div class="xp-cta"><button class="btn primary" type="button" data-xp-act="upgrade">' + EXT_ICON.bolt + ' 升级 Shell</button></div>';
+    }
+    if (p === 'logos') return '<div class="xp-ok">' + EXT_ICON.check + ' Logos Shell</div>';
+    if (isRev) return '<div class="xp-ok">' + EXT_ICON.check + ' ' + esc(shellTypeInfo(s).label) + '</div>';
+    return '<div class="xp-ok">' + EXT_ICON.check + ' ' + esc(p || 'WebShell') + ' · 文件可用</div>';
+  }
+  function extTtyHtml(s) {
+    if (isStableShell(s)) {
+      return '<div class="xp-tty-top"><span class="xp-tty-state tty"><span class="dot ok"></span>交互通道</span></div>';
+    }
+    const fixed = !!(s.extra && s.extra.ttyWrapper === 'script');
+    const det = state.extTty.get(s.id);
+    if (fixed) {
+      return '<div class="xp-tty-top"><span class="xp-tty-state fixed"><span class="dot ok"></span>已固化 TTY</span></div>'
+        + '<button class="btn sm" type="button" data-xp-act="tty-detect">重新检测</button>';
+    }
+    if (det) {
+      const stateText = det.state === 'tty' ? '交互 TTY' : (det.state === 'semi' ? '半交互' : '伪终端');
+      const stateCls = det.state === 'pseudo' ? 'pseudo' : 'tty';
+      let html = '<div class="xp-tty-top"><span class="xp-tty-state ' + stateCls + '"><span class="dot ' + (det.state === 'pseudo' ? 'warn' : 'ok') + '"></span>' + stateText + '</span></div>';
+      html += '<div class="xp-tty-lines">'
+        + '<div class="dim">' + esc(det.platform || '—') + (det.term ? ' · TERM=' + esc(det.term) : ' · TERM=(empty)') + (det.size ? ' · size=' + esc(det.size) : '') + '</div>'
+        + '<div class="ok">工具：' + esc((det.tools || []).join(' · ') || '—') + '</div>'
+        + '<div>' + esc(det.message || '') + '</div>'
+        + '</div>';
+      if (det.canFix) html += '<button class="btn sm primary" type="button" data-xp-act="tty-fix">固化 TTY</button>';
+      html += '<button class="btn sm ghost" type="button" data-xp-act="tty-detect">重新检测</button>';
+      return html;
+    }
+    return '<div class="xp-tty-top"><span class="xp-tty-state pseudo"><span class="dot warn"></span>未检测</span></div>'
+      + '<button class="btn sm" type="button" data-xp-act="tty-detect">检测 TTY</button>';
+  }
+  function extSnippetsHtml() {
+    const byCat = {};
+    state.extSnippets.forEach(x => { (byCat[x.cat] = byCat[x.cat] || []).push(x); });
+    const cats = ['全部'].concat(Object.keys(byCat));
+    const chips = cats.map((c, i) => '<button type="button" class="xp-snip-cat' + (i === 0 ? ' on' : '') + '" data-xp-act="snip-cat" data-cat="' + esc(c) + '">' + esc(c) + '</button>').join('');
+    const groups = Object.keys(byCat).map(cat =>
+      '<div class="xp-snip-group" data-cat="' + esc(cat) + '"><div class="xp-snip-cat-label">' + esc(cat) + '</div>'
+      + byCat[cat].map(x => '<div class="xp-snip"><code title="' + esc(x.text) + '">' + esc(x.text) + '</code><button type="button" data-xp-act="fill-cmd" data-cmd="' + esc(x.text) + '">填入</button></div>').join('')
+      + '</div>'
+    ).join('');
+    return '<div class="xp-snip-search"><input id="xpSnipSearch" type="text" placeholder="搜索命令 / 标签…" autocomplete="off" spellcheck="false"></div>'
+      + '<div class="xp-snip-cats">' + chips + '</div>'
+      + '<div class="xp-snip-list" id="xpSnipList">' + groups + '</div>';
+  }
+  function filterExtSnippets() {
+    const input = $('#xpSnipSearch');
+    const q = input ? input.value.trim().toLowerCase() : '';
+    const chip = $('.xp-snip-cat.on');
+    const cat = chip ? chip.dataset.cat : '全部';
+    $$('#xpSnipList .xp-snip-group').forEach(g => {
+      const groupOk = (cat === '全部' || g.dataset.cat === cat);
+      let any = false;
+      $$('.xp-snip', g).forEach(row => {
+        const code = row.querySelector('code');
+        const text = code ? String(code.title || code.textContent || '').toLowerCase() : '';
+        const ok = groupOk && (!q || text.indexOf(q) >= 0);
+        row.hidden = !ok;
+        if (ok) any = true;
+      });
+      g.hidden = !any;
+    });
+  }
+  function extTunnelsHtml(s) {
+    const list = state.tunnels.filter(t => t.sessionId === s.id || (t.kind === 'listen' && !t.sessionId)).slice(0, 5);
+    if (!list.length) {
+      return '<div class="xp-mini-row"><span class="nm" style="color:var(--faint)">当前会话暂无隧道</span><button class="act" type="button" data-xp-act="tun-new">新建</button></div>';
+    }
+    return list.map(t => '<div class="xp-mini-row"><span class="dot ' + (t.state === 'running' ? 'ok' : '') + '"></span><span class="nm">' + esc(t.name || t.id) + '</span><span>' + esc(shortAddr(t.listenAddr || '—')) + '</span><button class="act" type="button" data-xp-act="copy-tunnel" data-v="' + esc(t.listenAddr || '') + '">复制</button></div>').join('')
+      + '<div style="margin-top:7px"><button class="btn sm" type="button" data-xp-act="tun-new">' + EXT_ICON.tunnel + ' 新建隧道</button></div>';
+  }
+  function extActivityHtml(s) {
+    const rows = (state.timeline || []).filter(ev => {
+      const sid = ev.session || '';
+      return sid === s.id || sid === (s.name || '') || (ev.summary && String(ev.summary).indexOf(s.name || s.id) >= 0);
+    }).slice(0, 3);
+    if (!rows.length) return '<div class="xp-mini-row"><span class="nm" style="color:var(--faint)">暂无活动</span></div>';
+    return rows.map(ev => '<div class="xp-mini-row"><span class="time">' + esc(fmtClock(ev.ts)) + '</span><span class="nm" style="color:var(--muted)">' + esc(ev.summary || ev.action || '') + '</span></div>').join('');
+  }
+
+  function renderExtensionPanel() {
+    const panel = $('#extPanel');
+    const body = $('#extBody');
+    if (!panel || !body) return;
+    panel.classList.toggle('collapsed', !state.extOpen);
+    const s = currentSession();
+    const badge = $('#extBadge');
+    if (badge) badge.textContent = s ? (s.name || s.id) : '—';
+    if (!s) {
+      body.innerHTML = '<div class="xp-empty"><b>未选择会话</b></div>';
+      return;
+    }
+    const cfg = normalizeExtPanelCfg(state.settings.extPanel);
+    state.settings.extPanel = cfg;
+    const sections = {
+      overview: () => '<div class="xp-card"><div class="xp-card-head"><b>会话概况</b><span class="right">' + esc(s.group || '') + '</span></div><div class="xp-card-body">'
+        + '<div class="xp-id"><span class="dot ' + stateInfo(s).dot + '"></span><span class="nm">' + esc(s.name || s.id) + '</span>' + shellTypeTagHtml(s) + extPayloadTag(s) + '</div>'
+        + '<div class="xp-url">' + esc(urlDisplay(s)) + '</div>'
+        + '<div class="xp-note">' + EXT_ICON.note + '<span class="txt">' + esc(s.note || '暂无备注') + '</span><button type="button" data-xp-act="note">编辑</button></div>'
+        + '<div class="xp-meta"><div class="xp-kv"><span>状态</span><b>' + esc(stateInfo(s).text) + '</b></div>'
+        + '<div class="xp-kv"><span>延迟</span><b>' + esc((state.latency.has(s.id) ? state.latency.get(s.id) : '—') + (state.latency.has(s.id) ? ' ms' : '')) + '</b></div>'
+        + '<div class="xp-kv"><span>参数</span><b>' + esc(s.param || '—') + '</b></div>'
+        + '<div class="xp-kv"><span>传输通道</span><b>' + (s.payload === 'logos' ? 'Logos 加密' : (sessionHasBridge(s) ? '命令桥' : (isStableShell(s) ? (isHTTPChannel(s) ? 'HTTP 通道' : '稳定流') : (String(s.payload || '').indexOf('mini_') === 0 ? 'mini' : '明文')))) + '</b></div></div>'
+        + '<div class="xp-actions">'
+        + '<button class="btn" type="button" data-xp-act="test">' + EXT_ICON.pulse + ' 测试连接</button>'
+        + '<button class="btn" type="button" data-xp-act="rev">' + EXT_ICON.rev + ' 反向 Shell</button>'
+        + '<button class="btn" type="button" data-xp-act="tun-new">' + EXT_ICON.tunnel + ' 新建隧道</button>'
+        + '<button class="btn" type="button" data-xp-act="gen">' + EXT_ICON.bolt + ' 生成 WebShell</button>'
+        + '</div></div></div>',
+      stable: () => {
+        const ti = shellTypeInfo(s);
+        if (isStableShell(s)) {
+          const addr = (s.extra && s.extra.remote) || s.url || '—';
+          return '<div class="xp-card"><div class="xp-card-head"><b>稳定 Shell</b><span class="right">' + esc(ti.label) + '</span></div><div class="xp-card-body">'
+            + '<div class="xp-tty-lines"><div class="ok">' + esc(addr) + '</div></div>'
+            + '<div class="xp-actions" style="grid-template-columns:1fr"><button class="btn" type="button" data-xp-act="stable-goto">' + EXT_ICON.play + ' 在终端使用</button></div>'
+            + '</div></div>';
+        }
+        if (!isWebshell(s)) return '';
+        return '<div class="xp-card"><div class="xp-card-head"><b>稳定 Shell</b><span class="right">当前 · ' + esc(ti.label) + '</span></div><div class="xp-card-body">'
+          + '<div class="xp-stb-desc">写入 PHP 代理并后台启动，生成独立稳定会话；原 WebShell 保留。</div>'
+          + '<div class="xp-stb-modes">'
+          + '<div class="xp-stb-mode"><b>反向 Shell</b><span>目标回连本机</span><button class="btn sm primary" type="button" data-xp-act="stable" data-mode="reverse">反向回连</button></div>'
+          + '<div class="xp-stb-mode"><b>正向 Shell</b><span>本机连接目标</span><button class="btn sm" type="button" data-xp-act="stable" data-mode="bind">正向监听</button></div>'
+          + '<div class="xp-stb-mode"><b>正向 · 复用 Web 端口</b><span></span><button class="btn sm" type="button" data-xp-act="stable" data-mode="http">HTTP 通道</button></div>'
+          + '</div>'
+          + '</div></div>';
+      },
+      caps: () => '<div class="xp-card"><div class="xp-card-head"><b>能力与升级</b><span class="right">' + (sessionHasFile(s) ? (isStableShell(s) ? 'exec · pty · file' : (sessionHasBridge(s) ? 'exec · file:cmd' : 'exec · file')) : (isStableShell(s) ? 'exec · pty' : 'exec')) + '</span></div><div class="xp-card-body">'
+        + '<div class="xp-caps">' + extCapsRowsHtml(s) + '</div>' + extUpgradeBlockHtml(s)
+        + '</div></div>',
+      tty: () => '<div class="xp-card"><div class="xp-card-head"><b>终端固化</b></div><div class="xp-card-body xp-tty">'
+        + extTtyHtml(s) + '</div></div>',
+      snippets: () => '<div class="xp-card"><div class="xp-card-head"><b>快捷命令</b><span class="right">' + state.extSnippets.length + ' 条</span></div><div class="xp-card-body">'
+        + extSnippetsHtml() + '</div></div>',
+      tunnels: () => '<div class="xp-card"><div class="xp-card-head"><b>隧道与回连</b><span class="right">' + tunnelsForView().length + ' 条</span></div><div class="xp-card-body">'
+        + extTunnelsHtml(s) + '</div></div>',
+      activity: () => '<div class="xp-card"><div class="xp-card-head"><b>最近活动</b><span class="right">审计</span></div><div class="xp-card-body">'
+        + extActivityHtml(s) + '</div></div>'
+    };
+    const html = cfg.order
+      .filter(id => cfg.enabled[id] && typeof sections[id] === 'function')
+      .map(id => sections[id]())
+      .filter(Boolean)
+      .join('');
+    const prevTop = extRenderedSession === s.id ? body.scrollTop : 0;
+    body.innerHTML = (html || '<div class="xp-empty"><b>暂无组件</b><br><button class="btn sm" type="button" data-xp-act="customize" style="margin-top:9px">组件管理</button></div>')
+      + '<div class="xp-last"><button type="button" data-xp-act="customize">自定义组件</button></div>';
+    extRenderedSession = s.id;
+    body.scrollTop = prevTop;
+  }
+
+  /* ---------- 组件自定义 ---------- */
+  function saveExtPanelCfg(cfg) {
+    state.settings.extPanel = normalizeExtPanelCfg(cfg);
+    renderExtensionPanel();
+    saveSettings({ extPanel: state.settings.extPanel }, { silent: true });
+  }
+  function openExtCustomizer() {
+    let first = true;
+    const renderCfg = () => {
+      const cfg = normalizeExtPanelCfg(state.settings.extPanel);
+      const order = cfg.order;
+      const rows = order.map((id, idx) => {
+        const m = EXT_MODULES.find(x => x.id === id);
+        if (!m) return '';
+        const on = !!cfg.enabled[id];
+        const isFirst = idx === 0, isLast = idx === order.length - 1;
+        return '<div class="xp-cfg-row' + (on ? '' : ' off') + '">'
+          + '<span class="xp-cfg-idx">' + (idx + 1) + '</span>'
+          + '<div class="xp-cfg-main"><div class="xp-cfg-name">' + esc(m.name) + (m.tag ? '<span class="xp-cfg-tag">' + esc(m.tag) + '</span>' : '') + '</div><div class="xp-cfg-desc">' + esc(m.desc) + '</div></div>'
+          + '<div class="xp-cfg-order">'
+          + '<button class="xp-ord" type="button" data-xp-move="up" data-id="' + id + '"' + (isFirst ? ' disabled' : '') + ' title="上移" aria-label="上移">↑</button>'
+          + '<button class="xp-ord" type="button" data-xp-move="down" data-id="' + id + '"' + (isLast ? ' disabled' : '') + ' title="下移" aria-label="下移">↓</button>'
+          + '</div>'
+          + '<label class="xp-sw" title="' + (on ? '关闭组件' : '显示组件') + '"><input type="checkbox" data-xp-toggle="' + id + '"' + (on ? ' checked' : '') + '><span class="track"></span></label>'
+          + '</div>';
+      }).join('');
+      openExtModal(
+        '<div class="mc-head"><span class="mc-title">自定义扩展面板</span><button class="mc-close" type="button" data-xm-close>×</button></div>'
+        + '<div class="mc-body"><div class="mc-sub">勾选显示，<b>↑ ↓</b> 排序，自动保存。</div>'
+        + '<div class="xp-cfg-list" id="xpCfgList">' + rows + '</div></div>'
+        + '<div class="mc-foot"><button class="btn ghost sm" id="xpCfgReset" type="button">恢复默认</button><span class="grow"></span>'
+        + '<button class="btn primary sm" id="xpCfgDone" type="button">完成</button></div>',
+        first ? 'mid' : 'mid noanim'
+      );
+      first = false;
+      const list = $('#xpCfgList');
+      if (!list) return;
+      list.addEventListener('change', e => {
+        const cb = e.target.closest('[data-xp-toggle]');
+        if (!cb) return;
+        const id = cb.dataset.xpToggle;
+        const next = normalizeExtPanelCfg(state.settings.extPanel);
+        next.enabled[id] = cb.checked;
+        saveExtPanelCfg(next);
+        renderCfg();
+        const m = EXT_MODULES.find(x => x.id === id);
+        toast((cb.checked ? '已显示组件：' : '已关闭组件：') + (m ? m.name : id));
+      });
+      list.addEventListener('click', e => {
+        const btn = e.target.closest('[data-xp-move]');
+        if (!btn || btn.disabled) return;
+        const next = normalizeExtPanelCfg(state.settings.extPanel);
+        const i = next.order.indexOf(btn.dataset.id);
+        const j = btn.dataset.xpMove === 'up' ? i - 1 : i + 1;
+        if (i < 0 || j < 0 || j >= next.order.length) return;
+        const tmp = next.order[i]; next.order[i] = next.order[j]; next.order[j] = tmp;
+        saveExtPanelCfg(next);
+        renderCfg();
+      });
+      $('#xpCfgReset').addEventListener('click', () => {
+        saveExtPanelCfg(extDefaultPanelConfig());
+        renderCfg();
+        toast('已恢复默认组件配置');
+      });
+      $('#xpCfgDone').addEventListener('click', () => { closeExtModal(); toast('组件配置已保存'); });
+    };
+    renderCfg();
+  }
+
+  /* ---------- 命令桥 ---------- */
+  function openBridgeModal() {
+    const s = currentSession();
+    if (!s) return;
+    openExtModal(
+      '<div class="mc-head"><span class="mc-title">启用命令桥</span><span class="mc-badge">降级 · ' + esc(s.name || s.id) + '</span><button class="mc-close" type="button" data-xm-close>×</button></div>'
+      + '<div class="mc-body"><div class="mc-sub">通过命令通道执行文件操作，速度低于原生协议。</div></div>'
+      + '<div class="mc-foot"><span class="grow"></span>'
+      + '<button class="btn ghost sm" type="button" data-xm-close>取消</button>'
+      + '<button class="btn primary sm" id="xpBridgeOk" type="button">启用</button></div>',
+      'mid noanim'
+    );
+    const btn = $('#xpBridgeOk');
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = '启用中…';
+      try {
+        const saved = await rpc('SetCmdBridge', s.id, true);
+        const idx = state.sessions.findIndex(x => x.id === s.id);
+        if (saved && idx >= 0) state.sessions[idx] = saved;
+        closeExtModal();
+        state.filesLoadedFor = null;
+        await loadSessions({ silent: true });
+        showPage('work');
+        showWorkView('files');
+        if (state.currentId === s.id) loadFilesForCurrent(true, { fallbackDot: true });
+        renderExtensionPanel();
+        toast('已启用命令桥');
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = '启用';
+        toast('启用失败：' + (e.message || e));
+      }
+    });
+  }
+  async function disableCmdBridge(s) {
+    try {
+      const saved = await rpc('SetCmdBridge', s.id, false);
+      const idx = state.sessions.findIndex(x => x.id === s.id);
+      if (saved && idx >= 0) state.sessions[idx] = saved;
+      state.filesLoadedFor = null;
+      await loadSessions({ silent: true });
+      renderFiles();
+      renderExtensionPanel();
+      toast('已退出命令桥');
+    } catch (e) {
+      toast('操作失败：' + (e.message || e));
+    }
+  }
+
+  /* ---------- 稳定 Shell 文件管理开关 ---------- */
+  async function setStableFiles(s, enabled, opts) {
+    if (!s) return;
+    try {
+      const saved = await rpc('SetStableFiles', s.id, !!enabled);
+      const idx = state.sessions.findIndex(x => x.id === s.id);
+      if (saved && idx >= 0) state.sessions[idx] = saved;
+      state.filesLoadedFor = null;
+      state.files = [];
+      state.filesErr = '';
+      state.selFile = null;
+      await loadSessions({ silent: true });
+      renderHeader();
+      updateCounts();
+      renderExtensionPanel();
+      if (enabled && opts && opts.openFiles) { showPage('work'); showWorkView('files'); }
+      toast(enabled ? '已开启文件管理' : '已关闭文件管理');
+    } catch (e) {
+      toast((enabled ? '开启' : '关闭') + '失败：' + (e.message || e));
+    }
+  }
+
+  /* ---------- TTY 检测 / 固化 ---------- */
+  async function detectTTY(s) {
+    if (!s) return;
+    try {
+      const res = await rpc('DetectTTY', s.id);
+      if (res) state.extTty.set(s.id, res);
+      renderExtensionPanel();
+      toast(res && res.message ? res.message : '检测完成');
+    } catch (e) {
+      toast('检测失败：' + (e.message || e));
+    }
+  }
+  async function applyTTYFix(s) {
+    if (!s) return;
+    try {
+      const res = await rpc('ApplyTTYFix', s.id, 'script');
+      if (res && res.ok) {
+        await loadSessions({ silent: true });
+        renderExtensionPanel();
+        toast(res.detail || res.message || 'TTY 已固化');
+        scheduleTimelineRefresh();
+      } else {
+        toast('固化失败：' + ((res && res.message) || '未知错误'));
+      }
+    } catch (e) {
+      toast('固化失败：' + (e.message || e));
+    }
+  }
+
+  /* ---------- Shell 升级 ---------- */
+  const UPGRADE_STEP_PLACEHOLDERS = ['探测命令通道', '探测目标环境', '生成 WebShell', '分块写入目标', '回读校验', 'HTTP 握手验证', '切换会话协议'];
+  const UPGRADE_TARGETS = [
+    { id: 'logos', name: 'Logos Shell', desc: 'AES-256-GCM · 完整文件能力', rec: true },
+    { id: 'mini_raw', name: 'mini_raw', desc: '一句话原始 · 无密码', rec: false },
+    { id: 'mini_base64', name: 'mini_base64', desc: '一句话 Base64 · 无密码', rec: false }
+  ];
+
+  function openUpgradeModal(sIn) {
+    const s = sIn || currentSession();
+    if (!s) { toast('请先选择会话'); return; }
+    if (s.payload !== 'cmd_get' && s.payload !== 'cmd_post') {
+      toast('仅命令壳支持升级');
+      return;
+    }
+    const st = { target: 'logos', running: false, liveCount: 0, session: s };
+    upgCtx = st;
+    const defaultFile = () => st.target === 'logos' ? ('logos_' + jsRandHex3() + '.php') : ('sh_' + jsRandHex3() + '.php');
+    const defaultPwd = jsRandPwd();
+    const targetCards = () => UPGRADE_TARGETS.map(t =>
+      '<label class="xp-target' + (t.id === st.target ? ' on' : '') + '" data-upg-target="' + t.id + '">'
+      + '<span class="tn">' + esc(t.name) + (t.rec ? '<span class="rec">推荐</span>' : '') + '</span>'
+      + '<span class="td">' + esc(t.desc) + '</span></label>'
+    ).join('');
+    const placeholders = UPGRADE_STEP_PLACEHOLDERS.map((t, i) =>
+      '<div class="upg-step" data-placeholder="' + i + '" data-state="wait"><span class="upg-step-ico"></span><div class="upg-step-main"><div class="upg-step-title">' + esc(t) + '</div><div class="upg-step-detail"></div></div></div>'
+    ).join('');
+    openExtModal(
+      '<div class="mc-head"><span class="mc-title">升级 Shell</span><span class="mc-badge" id="upgBadge">' + esc(s.name || s.id) + '</span><button class="mc-close" type="button" data-xm-close>×</button></div>'
+      + '<div class="mc-body">'
+      + '<div class="mc-sub">写入新的 Shell 文件并原地切换协议，失败不影响当前会话。</div>'
+      + '<div class="xp-targets" id="upgTargets">' + targetCards() + '</div>'
+      + '<div class="upg-row">'
+      + '<label class="fld"><span>写入文件名</span><input id="upgFile" type="text" value="' + esc(defaultFile()) + '" autocomplete="off" spellcheck="false"></label>'
+      + '<label class="fld" id="upgPwdWrap"><span>新 Shell 密码</span><input id="upgPwd" type="text" value="' + esc(defaultPwd) + '" autocomplete="off" spellcheck="false"></label>'
+      + '</div>'
+      + '<details class="upg-sub"><summary>高级选项 · 目录与 URL<span style="margin-left:auto;color:var(--faint)">⌄</span></summary>'
+      + '<div style="padding:0 11px 11px"><div class="upg-row" style="margin-top:2px">'
+      + '<label class="fld"><span>目标目录（可选）</span><input id="upgDir" type="text" placeholder="自动探测（pwd / cd 当前目录）" autocomplete="off" spellcheck="false"></label>'
+      + '<label class="fld"><span>新 Shell 访问 URL（可选）</span><input id="upgUrl" type="text" placeholder="自动推断：原 URL 同目录 + 文件名" autocomplete="off" spellcheck="false"></label>'
+      + '</div></div></details>'
+      + '<div class="upg-trace"><div class="upg-trace-head"><b>升级进度</b><span class="upg-trace-state" id="upgTraceState">准备中…</span></div><div class="upg-trace-list" id="upgStepList">' + placeholders + '</div><div id="upgResultBox"></div></div>'
+      + '</div>'
+      + '<div class="mc-foot"><span class="hint" id="upgHint"></span><span class="grow"></span>'
+      + '<button class="btn ghost sm" type="button" data-xm-close id="upgCancel" style="margin-right:6px">取消</button>'
+      + '<button class="btn primary sm" id="upgStart" type="button">' + EXT_ICON.bolt + ' 开始升级</button></div>',
+      'wide'
+    );
+    $$('#upgTargets .xp-target').forEach(card => {
+      card.addEventListener('click', () => {
+        if (st.running) return;
+        st.target = card.dataset.upgTarget;
+        $$('#upgTargets .xp-target').forEach(c => c.classList.toggle('on', c === card));
+        const fileEl = $('#upgFile'); if (fileEl) fileEl.value = defaultFile();
+        const pwdWrap = $('#upgPwdWrap'); if (pwdWrap) pwdWrap.hidden = st.target !== 'logos';
+        const badge = $('#upgBadge'); if (badge) badge.textContent = s.name || s.id;
+      });
+    });
+    const startBtn = $('#upgStart');
+    startBtn.addEventListener('click', () => startUpgrade(st));
+  }
+
+  function upgradeStepsHtml(steps) {
+    return (steps || []).map(step => {
+      const ok = step.ok !== false;
+      return '<div class="upg-step" data-state="' + (ok ? 'ok' : 'fail') + '">'
+        + '<span class="upg-step-ico">' + (ok ? '✓' : '×') + '</span>'
+        + '<div class="upg-step-main"><div class="upg-step-title">' + esc(step.title || step.stage || '') + '</div>'
+        + '<div class="upg-step-detail">' + esc(step.detail || '') + (step.latencyMs ? ' · ' + step.latencyMs + ' ms' : '') + '</div></div></div>';
+    }).join('');
+  }
+  function handleUpgradeStepEvent(evt) {
+    if (!upgCtx || !upgCtx.running) return;
+    const d = evt.data || {};
+    if (d.sessionId && upgCtx.session && d.sessionId !== upgCtx.session.id) return;
+    const step = d.step || {};
+    const list = $('#upgStepList');
+    if (!list) return;
+    const row = document.createElement('div');
+    row.className = 'upg-step';
+    row.dataset.state = step.ok ? 'ok' : 'fail';
+    row.innerHTML = '<span class="upg-step-ico">' + (step.ok ? '✓' : '×') + '</span>'
+      + '<div class="upg-step-main"><div class="upg-step-title">' + esc(step.title || evt.text || '') + '</div>'
+      + '<div class="upg-step-detail">' + esc(step.detail || '') + (step.latencyMs ? ' · ' + step.latencyMs + ' ms' : '') + '</div></div>';
+    const ph = list.querySelector('.upg-step[data-placeholder="' + upgCtx.liveCount + '"]');
+    if (ph) ph.replaceWith(row); else list.appendChild(row);
+    upgCtx.liveCount++;
+    const next = list.querySelector('.upg-step[data-placeholder="' + upgCtx.liveCount + '"]');
+    if (next) next.dataset.state = 'run';
+    list.scrollTop = list.scrollHeight;
+    const hint = $('#upgHint');
+    if (hint) hint.textContent = step.ok ? '' : ('失败：' + (step.title || ''));
+  }
+
+  async function startUpgrade(st) {
+    if (st.running) return;
+    st.running = true;
+    st.liveCount = 0;
+    const startBtn = $('#upgStart');
+    const cancelBtn = $('#upgCancel');
+    if (startBtn) { startBtn.disabled = true; startBtn.innerHTML = '<span class="mini-spin" style="display:inline-block;width:10px;height:10px;border:1.5px solid rgba(255,255,255,.35);border-top-color:currentColor;border-radius:50%;animation:xpspin .75s linear infinite"></span> 升级中…'; }
+    if (cancelBtn) cancelBtn.disabled = true;
+    $$('#upgTargets .xp-target').forEach(c => c.style.pointerEvents = 'none');
+    const hint = $('#upgHint');
+    if (hint) { hint.className = 'hint'; hint.textContent = ''; }
+    const stateEl = $('#upgTraceState');
+    if (stateEl) { stateEl.className = 'upg-trace-state'; stateEl.textContent = '执行中…'; }
+    const list = $('#upgStepList');
+    if (list) {
+      list.innerHTML = UPGRADE_STEP_PLACEHOLDERS.map((t, i) =>
+        '<div class="upg-step" data-placeholder="' + i + '" data-state="' + (i === 0 ? 'run' : 'wait') + '"><span class="upg-step-ico"></span><div class="upg-step-main"><div class="upg-step-title">' + esc(t) + '</div><div class="upg-step-detail"></div></div></div>'
+      ).join('');
+    }
+    const resBox = $('#upgResultBox');
+    if (resBox) resBox.innerHTML = '';
+    const req = {
+      sessionId: st.session.id,
+      target: st.target,
+      filename: ($('#upgFile') ? $('#upgFile').value.trim() : ''),
+      password: st.target === 'logos' && $('#upgPwd') ? $('#upgPwd').value.trim() : '',
+      targetDir: $('#upgDir') ? $('#upgDir').value.trim() : '',
+      targetUrl: $('#upgUrl') ? $('#upgUrl').value.trim() : ''
+    };
+    try {
+      const res = await rpc('UpgradeSession', req);
+      st.running = false;
+      if (startBtn) { startBtn.disabled = false; startBtn.innerHTML = EXT_ICON.bolt + ' 重新升级'; }
+      if (cancelBtn) cancelBtn.disabled = false;
+      $$('#upgTargets .xp-target').forEach(c => c.style.pointerEvents = '');
+      if (!res) throw new Error('升级返回为空');
+      renderUpgradeFinal(res, st);
+    } catch (e) {
+      st.running = false;
+      if (startBtn) { startBtn.disabled = false; startBtn.innerHTML = EXT_ICON.bolt + ' 重试升级'; }
+      if (cancelBtn) cancelBtn.disabled = false;
+      $$('#upgTargets .xp-target').forEach(c => c.style.pointerEvents = '');
+      const h = $('#upgHint');
+      if (h) { h.className = 'hint err'; h.textContent = '升级请求失败：' + (e.message || e); }
+      const sEl = $('#upgTraceState');
+      if (sEl) { sEl.className = 'upg-trace-state err'; sEl.textContent = '失败'; }
+      if (resBox) {
+        resBox.insertAdjacentHTML('beforeend',
+          '<div class="upg-result bad"><div class="upg-res-head"><span class="upg-res-tag">升级失败</span><span class="upg-res-title">请求未完成，原会话保持不变</span><span class="upg-res-proto">' + esc(st.session.payload) + ' 未变</span></div>'
+          + '<div class="upg-res-msg">' + esc(e.message || String(e)) + '</div></div>'
+        );
+      }
+    }
+  }
+
+  function renderUpgradeFinal(res, st) {
+    const list = $('#upgStepList');
+    if (list) list.innerHTML = upgradeStepsHtml(res.steps || []);
+    const stateEl = $('#upgTraceState');
+    const hint = $('#upgHint');
+    const resBox = $('#upgResultBox');
+    const s = st.session;
+    if (res.ok) {
+      const updated = res.session || s;
+      const idx = state.sessions.findIndex(x => x.id === updated.id);
+      if (idx >= 0) state.sessions[idx] = updated; else state.sessions.push(updated);
+      state.filesLoadedFor = null;
+      state.files = [];
+      state.selFile = null;
+      state.cwdBySession.set(updated.id, '.');
+      state.extTty.delete(updated.id);
+      if (state.currentId === updated.id) {
+        try { state.latency.set(updated.id, state.latency.get(updated.id) || 0); } catch (e) {}
+      }
+      renderTree();
+      renderHeader();
+      updateCounts();
+      renderFiles();
+      renderExtensionPanel();
+      loadSessions({ silent: true }).then(() => {
+        if (state.currentId === updated.id) loadFilesForCurrent(true, { fallbackDot: true });
+      }).catch(() => {});
+      scheduleTimelineRefresh();
+      if (stateEl) { stateEl.className = 'upg-trace-state ok'; stateEl.textContent = '完成'; }
+      if (hint) { hint.className = 'hint ok'; hint.textContent = ''; }
+      if (resBox) {
+        resBox.insertAdjacentHTML('beforeend',
+          '<div class="upg-result"><div class="upg-res-head"><span class="upg-res-tag">升级成功</span><span class="upg-res-title">已切换为 ' + esc(updated.payload) + '</span></div>'
+          + '<div class="upg-res-grid"><div class="upg-kv"><span>新 URL</span><b>' + esc(res.url || updated.url || '') + '</b></div>'
+          + '<div class="upg-kv"><span>参数</span><b>' + esc(updated.param || 'lgs') + '</b></div>'
+          + '<div class="upg-kv"><span>能力</span><b>' + esc((updated.capabilities || []).join(' · ') || 'exec · file') + '</b></div>'
+          + '<div class="upg-kv"><span>文件名</span><b>' + esc(res.fileName || '—') + '</b></div></div>'
+          + '<div class="upg-res-actions"><button class="btn primary sm" id="upgGoFiles" type="button">进入文件页签</button><button class="btn ghost sm" type="button" id="upgCloseDone">关闭</button></div></div>'
+        );
+        const go = $('#upgGoFiles');
+        if (go) go.addEventListener('click', () => {
+          if (upgCtx) upgCtx.running = false;
+          closeExtModal();
+          showWorkView('files');
+          refreshFiles();
+        });
+        const cl = $('#upgCloseDone');
+        if (cl) cl.addEventListener('click', () => { if (upgCtx) upgCtx.running = false; closeExtModal(); });
+      }
+      return;
+    }
+    if (stateEl) { stateEl.className = 'upg-trace-state err'; stateEl.textContent = '已回滚'; }
+    if (hint) { hint.className = 'hint err'; hint.textContent = ''; }
+    if (resBox) {
+      resBox.insertAdjacentHTML('beforeend',
+        '<div class="upg-result bad"><div class="upg-res-head"><span class="upg-res-tag">升级失败</span><span class="upg-res-title">当前会话未修改</span></div>'
+        + '<div class="upg-res-msg">' + esc(res.message || '升级未完成') + '</div>'
+        + '<div class="upg-res-actions"><button class="btn sm primary" type="button" id="upgFailClose">关闭</button></div></div>'
+      );
+      const b = $('#upgFailClose');
+      if (b) b.addEventListener('click', () => { if (upgCtx) upgCtx.running = false; closeExtModal(); });
+    }
+  }
+
+  /* ---------- 稳定 Shell：WebShell → 反向 / 正向 Shell ---------- */
+  function openStableModal(s, mode) {
+    s = s || currentSession();
+    if (!s) { toast('请先选择会话'); return; }
+    if (!isWebshell(s)) { toast('仅 WebShell 会话支持转为稳定 Shell'); return; }
+    mode = mode === 'bind' ? 'bind' : (mode === 'http' ? 'http' : 'reverse');
+    stableRunning = false;
+    const urlHost = hostOf(s.url) !== '—' ? hostOf(s.url) : '127.0.0.1';
+    const defHost = (m) => m === 'bind' ? '127.0.0.1' : '';
+    const head = '<div class="mc-head"><span class="mc-title">转为稳定 Shell</span><span class="mc-badge">' + esc(s.name || s.id) + '</span><button class="mc-close" type="button" data-xm-close>×</button></div>';
+    const body = '<div class="mc-body">'
+      + '<div class="mc-sub">写入 PHP 代理并后台启动，生成独立稳定 Shell 会话；原 WebShell 保留。</div>'
+      + '<div class="xp-targets" id="stbModes" style="grid-template-columns:1fr 1fr;margin-top:10px">'
+      + '<button type="button" class="xp-target' + (mode === 'reverse' ? ' on' : '') + '" data-stb-mode="reverse" title="目标主动回连本机监听端口"><span class="tn">反向 Shell</span></button>'
+      + '<button type="button" class="xp-target' + (mode === 'bind' ? ' on' : '') + '" data-stb-mode="bind" title="目标监听端口，由本机主动连接"><span class="tn">正向 Shell</span></button>'
+      + '<button type="button" class="xp-target' + (mode === 'http' ? ' on' : '') + '" data-stb-mode="http" style="grid-column:1/-1" title="不开放新端口，经现有 Web 端口承载 PTY"><span class="tn">正向 Shell · 复用 Web 端口</span></button>'
+      + '</div>'
+      + '<div class="upg-row" id="stbNetRow" style="margin-top:11px">'
+      + '<label class="fld"><span id="stbHostLabel">回连地址（目标可访问的本机 IP）</span><input id="stbHost" type="text" placeholder="例如 10.10.20.1" autocomplete="off" spellcheck="false"></label>'
+      + '<label class="fld"><span>端口</span><input id="stbPort" type="text" value="4444" autocomplete="off" spellcheck="false"><span class="hint" id="stbPortHint">本机监听端口</span></label>'
+      + '</div>'
+      + '<div class="upg-row" id="stbConnectWrap" hidden>'
+      + '<label class="fld"><span>本机连接地址（只填主机 / 可达地址）</span><input id="stbConnect" type="text" value="' + esc(urlHost) + '" autocomplete="off" spellcheck="false"><span class="hint">端口取上方监听端口</span></label>'
+      + '</div>'
+      + '<details class="upg-sub"><summary>高级选项 · 代理文件名与目录（通常留空）<span style="margin-left:auto;color:var(--faint)">⌄</span></summary>'
+      + '<div style="padding:0 11px 11px"><div class="upg-row" style="margin-top:2px">'
+      + '<label class="fld"><span>代理文件名（可选）</span><input id="stbFile" type="text" placeholder="自动生成 tunnel_xxxx.php" autocomplete="off" spellcheck="false"></label>'
+      + '<label class="fld"><span>目标目录（可选）</span><input id="stbDir" type="text" placeholder="默认当前工作目录" autocomplete="off" spellcheck="false"></label>'
+      + '</div>'
+      + '<div class="upg-row" id="stbPublicUrlRow" hidden><label class="fld" style="grid-column:1/-1"><span>Web 访问地址（可选，仅 HTTP 模式）</span><input id="stbPublicUrl" type="text" placeholder="默认按 WebShell URL 同目录推导" autocomplete="off" spellcheck="false"><span class="hint">脚本改写为其他 Web 根目录映射时填写完整 URL</span></label></div>'
+      + '</div></details>'
+      + '<div class="upg-trace"><div class="upg-trace-head"><b>转换进度</b><span class="upg-trace-state" id="stbTraceState">准备中…</span></div><div class="upg-trace-list" id="stbStepList"></div><div id="stbResultBox"></div></div>'
+      + '</div>'
+      + '<div class="mc-foot"><span class="hint" id="stbFootHint"></span><span class="grow"></span>'
+      + '<button class="btn ghost sm" type="button" data-xm-close id="stbCancel">取消</button>'
+      + '<button class="btn primary sm" id="stbStart" type="button">' + EXT_ICON.bolt + ' 开始转换</button></div>';
+    openExtModal(head + body, 'wide');
+    const hostEl = $('#stbHost');
+    const connectWrap = $('#stbConnectWrap');
+    const portHint = $('#stbPortHint');
+    const applyMode = (m) => {
+      mode = m === 'bind' ? 'bind' : (m === 'http' ? 'http' : 'reverse');
+      $$('#stbModes .xp-target').forEach(c => c.classList.toggle('on', c.dataset.stbMode === mode));
+      const netRow = $('#stbNetRow');
+      if (netRow) netRow.hidden = mode === 'http';
+      const pubRow = $('#stbPublicUrlRow');
+      if (pubRow) pubRow.hidden = mode !== 'http';
+      if (mode !== 'http') {
+        $('#stbHostLabel').textContent = mode === 'bind' ? '目标监听地址' : '回连地址';
+        hostEl.placeholder = mode === 'bind' ? '127.0.0.1（或 0.0.0.0）' : '例如 10.10.20.1';
+        hostEl.value = defHost(mode);
+        portHint.textContent = mode === 'bind' ? '目标端口' : '监听端口';
+      } else {
+        hostEl.value = '';
+        portHint.textContent = '无需端口';
+      }
+      connectWrap.hidden = mode !== 'bind';
+    };
+    applyMode(mode);
+    $$('#stbModes .xp-target').forEach(c => c.addEventListener('click', () => {
+      if (stableRunning) return;
+      applyMode(c.dataset.stbMode);
+    }));
+    $('#stbStart').addEventListener('click', () => startStabilize(s, mode));
+  }
+
+  function handleStableStepEvent(evt) {
+    const d = evt.data || {};
+    const step = d.step || {};
+    const list = $('#stbStepList');
+    if (!list) return;
+    const row = document.createElement('div');
+    row.className = 'upg-step';
+    row.dataset.state = step.ok === false ? 'fail' : 'ok';
+    row.innerHTML = '<span class="upg-step-ico">' + (step.ok === false ? '×' : '✓') + '</span>'
+      + '<div class="upg-step-main"><div class="upg-step-title">' + esc(step.title || evt.text || '') + '</div>'
+      + '<div class="upg-step-detail">' + esc(step.detail || '') + (step.latencyMs ? ' · ' + step.latencyMs + ' ms' : '') + '</div></div>';
+    list.appendChild(row);
+    list.scrollTop = list.scrollHeight;
+    const hint = $('#stbFootHint');
+    if (hint && step.ok === false) { hint.className = 'hint err'; hint.textContent = '失败：' + (step.title || ''); }
+  }
+
+  async function startStabilize(s, mode) {
+    if (stableRunning) return;
+    const isHttpMode = mode === 'http';
+    const host = String(($('#stbHost') && $('#stbHost').value) || '').trim();
+    const port = parseInt(String(($('#stbPort') && $('#stbPort').value) || '0').trim(), 10) || 0;
+    const connectHost = mode === 'bind' && $('#stbConnect') ? String($('#stbConnect').value || '').trim() : '';
+    const publicUrl = isHttpMode && $('#stbPublicUrl') ? String($('#stbPublicUrl').value || '').trim() : '';
+    if (!isHttpMode) {
+      if (!host) { toast(mode === 'bind' ? '请填写目标监听地址' : '请填写回连地址'); if ($('#stbHost')) $('#stbHost').focus(); return; }
+      if (port < 1 || port > 65535) { toast('端口需在 1-65535 之间'); if ($('#stbPort')) $('#stbPort').focus(); return; }
+    }
+    stableRunning = true;
+    const startBtn = $('#stbStart');
+    const cancelBtn = $('#stbCancel');
+    if (startBtn) { startBtn.disabled = true; startBtn.innerHTML = '<span class="mini-spin" style="display:inline-block;width:10px;height:10px;border:1.5px solid rgba(255,255,255,.35);border-top-color:currentColor;border-radius:50%;animation:xpspin .75s linear infinite"></span> 转换中…'; }
+    if (cancelBtn) cancelBtn.disabled = true;
+    $$('#stbModes .xp-target').forEach(c => c.style.pointerEvents = 'none');
+    $$('.ext-modal input').forEach(i => { i.disabled = true; });
+    const list = $('#stbStepList');
+    if (list) list.innerHTML = '<div class="upg-step" data-state="run"><span class="upg-step-ico"><span class="mini-spin"></span></span><div class="upg-step-main"><div class="upg-step-title">' + (isHttpMode ? '写入 HTTP 通道代理…' : '写入 tunnel.php 代理…') + '</div><div class="upg-step-detail"></div></div></div>';
+    const stateEl = $('#stbTraceState');
+    if (stateEl) { stateEl.className = 'upg-trace-state'; stateEl.textContent = '执行中…'; }
+    const resBox = $('#stbResultBox');
+    if (resBox) resBox.innerHTML = '';
+    const req = {
+      sessionId: s.id, mode,
+      host: isHttpMode ? '' : host,
+      port: isHttpMode ? 0 : port,
+      connectHost: mode === 'bind' ? connectHost : '',
+      publicUrl: publicUrl,
+      filename: $('#stbFile') ? $('#stbFile').value.trim() : '',
+      targetDir: $('#stbDir') ? $('#stbDir').value.trim() : ''
+    };
+    try {
+      const res = await rpc('StabilizeSession', req);
+      stableRunning = false;
+      if (startBtn) { startBtn.disabled = false; startBtn.innerHTML = EXT_ICON.bolt + ' 重新转换'; }
+      if (cancelBtn) cancelBtn.disabled = false;
+      $$('#stbModes .xp-target').forEach(c => c.style.pointerEvents = '');
+      $$('.ext-modal input').forEach(i => { i.disabled = false; });
+      if (!res) throw new Error('转换返回为空');
+      if (list) list.innerHTML = upgradeStepsHtml(res.steps || []);
+      if (res.ok) {
+        if (stateEl) { stateEl.className = 'upg-trace-state ok'; stateEl.textContent = '完成'; }
+        const foot = $('#stbFootHint'); if (foot) { foot.className = 'hint'; foot.textContent = ''; }
+        await loadSessions({ silent: true });
+        await loadTunnels({ silent: true });
+        if (res.session && res.session.id) selectSession(res.session.id);
+        showPage('work'); showWorkView('term');
+        const stable = res.session || {};
+        const ti = shellTypeInfo(stable);
+        if (resBox) {
+          resBox.insertAdjacentHTML('beforeend',
+            '<div class="upg-result"><div class="upg-res-head"><span class="upg-res-tag">转换成功</span><span class="upg-res-title">已创建 ' + esc(ti.label) + ' 会话</span><span class="upg-res-proto">' + esc(stable.name || stable.id || '') + '</span></div>'
+            + '<div class="upg-res-grid"><div class="upg-kv"><span>会话类型</span><b>' + esc(ti.label) + '</b></div>'
+            + '<div class="upg-kv"><span>连接地址</span><b>' + esc((stable.extra && stable.extra.remote) || stable.url || '—') + '</b></div>'
+            + '<div class="upg-kv"><span>代理脚本</span><b>' + esc(res.scriptPath || (stable.extra && stable.extra.scriptPath) || '—') + '</b></div>'
+            + '<div class="upg-kv"><span>来源</span><b>' + esc(s.name || s.id) + '</b></div></div>'
+            + '<div class="upg-res-actions"><button class="btn primary sm" id="stbGoTerm" type="button">在终端使用</button><button class="btn ghost sm" type="button" id="stbDoneClose">关闭</button></div></div>'
+          );
+          const go = $('#stbGoTerm');
+          if (go) go.addEventListener('click', () => { stableRunning = false; closeExtModal(); showPage('work'); showWorkView('term'); });
+          const cl = $('#stbDoneClose');
+          if (cl) cl.addEventListener('click', () => { stableRunning = false; closeExtModal(); });
+        }
+      } else {
+        if (stateEl) { stateEl.className = 'upg-trace-state err'; stateEl.textContent = '失败'; }
+        const foot = $('#stbFootHint'); if (foot) { foot.className = 'hint err'; foot.textContent = ''; }
+        if (resBox) {
+          const switchHttp = mode === 'bind'
+            ? '<button class="btn sm" type="button" id="stbSwitchHttp">改用「复用 Web 端口」</button>'
+            : '';
+          resBox.insertAdjacentHTML('beforeend',
+            '<div class="upg-result bad"><div class="upg-res-head"><span class="upg-res-tag">转换失败</span><span class="upg-res-title">' + esc(res.message || '未能建立稳定连接') + '</span><span class="upg-res-proto">WebShell 未修改</span></div>'
+            + '<div class="upg-res-actions"><button class="btn sm primary" type="button" id="stbRetryClose">调整参数</button>' + switchHttp + '</div></div>'
+          );
+          const b = $('#stbRetryClose');
+          if (b) b.addEventListener('click', () => { const rb = $('#stbResultBox'); if (rb) rb.innerHTML = ''; });
+          const sw = $('#stbSwitchHttp');
+          if (sw) sw.addEventListener('click', () => { stableRunning = false; openStableModal(s, 'http'); });
+        }
+      }
+    } catch (e) {
+      stableRunning = false;
+      if (startBtn) { startBtn.disabled = false; startBtn.innerHTML = EXT_ICON.bolt + ' 重试转换'; }
+      if (cancelBtn) cancelBtn.disabled = false;
+      $$('#stbModes .xp-target').forEach(c => c.style.pointerEvents = '');
+      $$('.ext-modal input').forEach(i => { i.disabled = false; });
+      const foot = $('#stbFootHint');
+      if (foot) { foot.className = 'hint err'; foot.textContent = '请求失败：' + (e.message || e); }
+      const stateEl2 = $('#stbTraceState');
+      if (stateEl2) { stateEl2.className = 'upg-trace-state err'; stateEl2.textContent = '失败'; }
+    }
+  }
+
+  /* ---------- 扩展动作分发 ---------- */
+  function onGlobalExtClick(e) {
+    const actEl = e.target.closest('[data-xp-act]');
+    if (!actEl) return;
+    const act = actEl.dataset.xpAct;
+    const s = currentSession();
+    if (act === 'upgrade') { if (s) openUpgradeModal(s); else toast('请先选择会话'); return; }
+    if (act === 'bridge') { if (s) openBridgeModal(); return; }
+    if (act === 'bridge-off') { if (s) disableCmdBridge(s); return; }
+    if (act === 'stable-files-on') { if (s) setStableFiles(s, true, { openFiles: true }); return; }
+    if (act === 'stable-files-off') { if (s) setStableFiles(s, false); return; }
+    if (act === 'note') { if (s) openNoteModal(s); return; }
+    if (act === 'test') { if (s) testSession(s.id); return; }
+    if (act === 'files') { showPage('work'); showWorkView('files'); return; }
+    if (act === 'tun-new') { openTunModal(); return; }
+    if (act === 'rev') { openTunModal('listen'); return; }
+    if (act === 'stable') { if (s) openStableModal(s, actEl.dataset.mode || 'reverse'); else toast('请先选择会话'); return; }
+    if (act === 'stable-goto') { closeExtModal(); showPage('work'); showWorkView('term'); return; }
+    if (act === 'tun-tab') { showPage('work'); showWorkView('tunnels'); return; }
+    if (act === 'gen') { openGenModal(); return; }
+    if (act === 'customize') { openExtCustomizer(); return; }
+    if (act === 'copy-tunnel') { copyText(actEl.dataset.v || '', '已复制监听地址'); return; }
+    if (act === 'tty-detect') { if (s) detectTTY(s); return; }
+    if (act === 'tty-fix') { if (s) applyTTYFix(s); return; }
+    if (act === 'snip-cat') {
+      $$('.xp-snip-cat').forEach(b => b.classList.toggle('on', b === actEl));
+      filterExtSnippets();
+      return;
+    }
+    if (act === 'fill-cmd') {
+      showPage('work');
+      showWorkView('term');
+      setInputValue(actEl.dataset.cmd || '');
+      toast('已填入预输入，可编辑后 Enter 推送');
+      return;
+    }
+  }
+
+  function initExtensionFeatures() {
+    initCtxMenuClicks();
+    try {
+      const saved = localStorage.getItem('logos.extOpen');
+      if (saved === '0' || saved === '1') state.extOpen = saved === '1';
+    } catch (e) {}
+    const toggleExt = () => { state.extOpen = !state.extOpen; persistExtOpen(); renderExtensionPanel(); };
+    const toggle = $('#extToggleBtn'); if (toggle) toggle.addEventListener('click', toggleExt);
+    const close = $('#extCloseBtn'); if (close) close.addEventListener('click', () => { state.extOpen = false; persistExtOpen(); renderExtensionPanel(); });
+    const cust = $('#extCustomizeBtn'); if (cust) cust.addEventListener('click', openExtCustomizer);
+    const noteEdit = $('#hNoteEdit'); if (noteEdit) noteEdit.addEventListener('click', () => { const s = currentSession(); if (s) openNoteModal(s); else toast('请先选择会话'); });
+    document.addEventListener('click', onGlobalExtClick);
+    document.addEventListener('input', e => { if (e.target && e.target.id === 'xpSnipSearch') filterExtSnippets(); });
+    document.addEventListener('contextmenu', onGlobalContextMenu);
+    document.addEventListener('mousedown', e => { if (!e.target.closest('#ctxMenu')) hideCtxMenu(); });
+    window.addEventListener('blur', hideCtxMenu);
+    window.addEventListener('resize', hideCtxMenu);
+    document.addEventListener('scroll', hideCtxMenu, true);
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      hideCtxMenu();
+      if ($('#askModal').hidden && $('#extModalRoot') && $('#extModalRoot').innerHTML) closeExtModal();
+    });
+  }
+
+  /* ============================================================
    * 静态事件绑定
    * ============================================================ */
   function wireStatic() {
+    initExtensionFeatures();
     /* 顶栏 */
     $('#themeBtn').addEventListener('click', () => changeTheme(root.dataset.theme === 'light' ? 'dark' : 'light'));
     $$('[data-set-theme]').forEach(b => b.addEventListener('click', () => changeTheme(b.dataset.setTheme)));
@@ -3474,8 +5145,7 @@
     /* 左轨导航 */
     $$('.rail-btn[data-nav]').forEach(b => b.addEventListener('click', () => showPage(b.dataset.nav)));
     $('#aboutBtn').addEventListener('click', () => {
-      const mode = state.mode === 'desktop' ? 'Wails 桌面' : (state.mode === 'headless' ? 'headless' : '未连接');
-      toast('Logos ' + (state.version || '') + ' · ' + mode + (state.dataDir ? ' · ' + state.dataDir : ''));
+      toast('Logos ' + (state.version || '') + ' · made with ♥ by 探姬_Official');
     });
 
     /* 设置页 */
@@ -3487,11 +5157,6 @@
     $('#copyPrompt').addEventListener('click', () => {
       if (!state.raw.enabled || !state.raw.token) { toast('请先开启 AI 接管以获取端点与 token'); return; }
       copyText(buildPrompt(), '已复制 AI 接管提示词');
-    });
-    $('#viewProtocol').addEventListener('click', () => {
-      const d = $('#rawDetails');
-      d.open = true;
-      d.scrollIntoView({ block: 'nearest' });
     });
     $('#offlineSw').addEventListener('click', () => {
       const next = !state.settings.offline;
@@ -3528,12 +5193,61 @@
       if (id) deleteSessionById(id);
     });
 
-    /* 终端 */
+    /* 终端：稳定 Shell 由 xterm.js 直接承接按键，WebShell 走内联命令提示符；预输入面板单独承接编辑后推送 */
+    document.addEventListener('keydown', e => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      const cur = currentSession();
+      if (state.page !== 'work' || state.workView !== 'term' || !cur) return;
+      const modalRoot = $('#extModalRoot');
+      if (modalRoot && modalRoot.innerHTML) return;
+      if (preInputOpen()) return;
+      if (isStableShell(cur)) { sendStableKey(e, cur); return; }
+      onTermKey(e);
+    });
+    document.addEventListener('paste', e => {
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      const cur = currentSession();
+      if (state.page !== 'work' || state.workView !== 'term' || !cur) return;
+      const modalRoot = $('#extModalRoot');
+      if (modalRoot && modalRoot.innerHTML) return;
+      if (preInputOpen()) return;
+      const text = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+      if (!text) return;
+      e.preventDefault();
+      if (isStableShell(cur)) {
+        stableWrite(cur.id, text);
+        if (xterm) { try { xterm.focus(); } catch (err) { /* ignore */ } }
+        return;
+      }
+      if (text.indexOf('\n') >= 0) openPreInput(text.replace(/\r\n?/g, '\n'));
+      else setTermLine((state.termLine || '') + text);
+    });
+    if (window.ResizeObserver) {
+      const xw = $('#xtermWrap');
+      if (xw) new ResizeObserver(() => {
+        const cur = currentSession();
+        if (cur && isStableShell(cur) && state.page === 'work' && state.workView === 'term') fitXterm();
+      }).observe(xw);
+    }
+    window.addEventListener('resize', () => {
+      const cur = currentSession();
+      if (cur && isStableShell(cur) && state.page === 'work' && state.workView === 'term') fitXterm();
+    });
+
+    /* 预输入面板 */
+    const preBtn = $('#preInputBtn');
+    if (preBtn) preBtn.addEventListener('click', () => { if (preInputOpen()) closePreInput(); else openPreInput(); });
+    const preClose = $('#preInputClose');
+    if (preClose) preClose.addEventListener('click', closePreInput);
     inputEl.addEventListener('input', autoGrow);
     let imeComposing = false;
     inputEl.addEventListener('compositionstart', () => { imeComposing = true; });
     inputEl.addEventListener('compositionend', () => { imeComposing = false; });
     inputEl.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); closePreInput(); return; }
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !imeComposing && e.keyCode !== 229) {
         e.preventDefault();
         submitInput();
@@ -3541,7 +5255,6 @@
     });
     $('#sendBtn').addEventListener('click', submitInput);
     $('#term').addEventListener('click', onTermClick);
-    autoGrow();
 
     /* 粘贴 */
     $('#pasteBtn').addEventListener('click', openPasteModal);
@@ -3553,7 +5266,7 @@
       closePasteModal();
       if (!text.trim()) { toast('没有可粘贴的内容'); return; }
       setInputValue(text);
-      toast('已粘贴到输入框（未执行）');
+      toast('已填入预输入（未执行）');
     });
     $('#pasteRun').addEventListener('click', async () => {
       const lines = pasteRaw.split('\n').map(l => l.trim()).filter(Boolean);
@@ -3575,7 +5288,7 @@
       if (b) b.addEventListener('click', () => {
         const s = currentSession();
         if (!s) { toast('请先选择会话'); return; }
-        if (!isWebshell(s)) { toast('当前会话不支持文件上传'); return; }
+        if (!sessionHasFile(s)) { toast('当前会话未开启文件管理'); return; }
         fileInput.click();
       });
     });
@@ -3591,9 +5304,9 @@
     $('#fsOpenTabBtn').addEventListener('click', () => { showWorkView('files'); refreshFiles(); });
     $('#filesDownloadSel').addEventListener('click', () => {
       const s = currentSession();
-      if (!s || !isWebshell(s) || !state.selFile || !state.selFile.entry) { toast('请先选择一个文件'); return; }
+      if (!s || !sessionHasFile(s) || !state.selFile || !state.selFile.entry) { toast('请先选择一个文件'); return; }
       if (isDirEntry(state.selFile.entry)) { toast('目录不支持直接下载'); return; }
-      downloadRemoteFile(state.selFile.entry, entryPath(state.selFile.entry, sessionCwd(s)));
+      downloadRemoteFile(state.selFile.entry, entryPath(state.selFile.entry, fileCwd(s)));
     });
     $('#fsTree').addEventListener('click', onFsTreeClick);
     $('#fsTree').addEventListener('dblclick', onFsTreeDbl);
@@ -3613,7 +5326,6 @@
     });
 
     /* 隧道 */
-    $('#revBtn').addEventListener('click', () => openTunModal('listen'));
     $('#tunNewBtn').addEventListener('click', () => openTunModal());
     $('#tunnelGrid').addEventListener('click', onTunnelGridClick);
     $$('[data-tun-close]').forEach(b => b.addEventListener('click', closeTunModal));
@@ -3674,7 +5386,6 @@
     });
 
     /* 生成器 */
-    $('#genBtn').addEventListener('click', openGenModal);
     $$('[data-gen-close]').forEach(b => b.addEventListener('click', closeGenModal));
     genModal.addEventListener('mousedown', e => { if (e.target === genModal) closeGenModal(); });
     $$('[data-gen-type]').forEach(b => b.addEventListener('click', () => {

@@ -454,6 +454,72 @@ func (c *Core) dispatchRaw(req rawRequest) rawOutcome {
 			data:    map[string]any{"sessionId": sess.ID, "path": p.Path},
 		}
 
+	case "session.save":
+		var s model.Session
+		if err := decodeRawParams(req.Params, &s); err != nil {
+			return failRaw("session.save", "", err)
+		}
+		base := "session.save " + strings.TrimSpace(s.Name)
+		if strings.TrimSpace(s.URL) == "" {
+			return failRaw(base, s.ID, errors.New("url is required"))
+		}
+		saved, err := c.SaveSession(s)
+		if err != nil {
+			return failRaw(base, s.ID, err)
+		}
+		return rawOutcome{
+			ok:      true,
+			result:  saved,
+			text:    fmt.Sprintf("session.save %s → %s", saved.Name, saved.ID),
+			session: saved.ID,
+			data: map[string]any{
+				"sessionId": saved.ID,
+				"name":      saved.Name,
+				"url":       saved.URL,
+				"kind":      saved.Kind,
+				"payload":   saved.Payload,
+			},
+		}
+
+	case "stabilize":
+		var p model.StabilizeRequest
+		if err := decodeRawParams(req.Params, &p); err != nil {
+			return failRaw("stabilize", "", err)
+		}
+		base := fmt.Sprintf("stabilize %s %s:%d", p.Mode, p.Host, p.Port)
+		res, err := c.StabilizeSession(p)
+		if err != nil {
+			return failRaw(base, strings.TrimSpace(p.SessionID), err)
+		}
+		// Expose each conversion step as its own RAW event so the takeover
+		// feed shows progress while the agent is being deployed and dialed.
+		for _, st := range res.Steps {
+			c.emit("raw", "stabilize", fmt.Sprintf("stabilize %s · %s", st.Stage, st.Title), st.OK, map[string]any{
+				"sessionId": strings.TrimSpace(p.SessionID),
+				"stage":     st.Stage,
+			})
+		}
+		if !res.OK {
+			msg := strings.TrimSpace(res.Message)
+			if msg == "" {
+				msg = "stabilize failed"
+			}
+			return rawOutcome{ok: false, text: base, session: res.Source.ID, errMsg: msg}
+		}
+		return rawOutcome{
+			ok:      true,
+			result:  res,
+			text:    fmt.Sprintf("stabilize %s → %s (%s)", res.Mode, res.Session.ID, res.Session.URL),
+			session: res.Session.ID,
+			data: map[string]any{
+				"sessionId":       res.Session.ID,
+				"sourceSessionId": res.Source.ID,
+				"mode":            res.Mode,
+				"tunnelId":        res.TunnelID,
+				"scriptPath":      res.ScriptPath,
+			},
+		}
+
 	case "session.list":
 		summaries := c.rawSessionSummaries()
 		return rawOutcome{
@@ -461,6 +527,64 @@ func (c *Core) dispatchRaw(req rawRequest) rawOutcome {
 			result: summaries,
 			text:   fmt.Sprintf("session.list %d 个会话", len(summaries)),
 			data:   map[string]any{"count": len(summaries)},
+		}
+
+	case "session.delete":
+		var p struct {
+			ID        string `json:"id"`
+			SessionID string `json:"sessionId"`
+		}
+		if err := decodeRawParams(req.Params, &p); err != nil {
+			return failRaw("session.delete", "", err)
+		}
+		id := strings.TrimSpace(p.ID)
+		if id == "" {
+			id = strings.TrimSpace(p.SessionID)
+		}
+		if id == "" {
+			return failRaw("session.delete", "", errors.New("id is required"))
+		}
+		base := "session.delete " + id
+		if err := c.DeleteSession(id); err != nil {
+			return failRaw(base, id, err)
+		}
+		return rawOutcome{
+			ok:      true,
+			result:  map[string]any{"deleted": true, "sessionId": id},
+			text:    base,
+			session: id,
+			data:    map[string]any{"sessionId": id},
+		}
+
+	case "tunnel.delete":
+		var p struct {
+			ID       string `json:"id"`
+			TunnelID string `json:"tunnelId"`
+		}
+		if err := decodeRawParams(req.Params, &p); err != nil {
+			return failRaw("tunnel.delete", "", err)
+		}
+		id := strings.TrimSpace(p.ID)
+		if id == "" {
+			id = strings.TrimSpace(p.TunnelID)
+		}
+		if id == "" {
+			return failRaw("tunnel.delete", "", errors.New("id is required"))
+		}
+		base := "tunnel.delete " + id
+		t, err := c.getTunnel(id)
+		if err != nil {
+			return failRaw(base, "", err)
+		}
+		if err := c.DeleteTunnel(id); err != nil {
+			return failRaw(base, t.SessionID, err)
+		}
+		return rawOutcome{
+			ok:      true,
+			result:  map[string]any{"deleted": true, "tunnelId": id},
+			text:    base,
+			session: t.SessionID,
+			data:    map[string]any{"tunnelId": id, "sessionId": t.SessionID},
 		}
 
 	case "tunnel.list":

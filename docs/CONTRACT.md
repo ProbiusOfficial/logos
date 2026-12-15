@@ -149,6 +149,13 @@ func (c *Core) InvokePlugin(id, action string, params map[string]any) (model.Plu
   - 未识别 action → `{ok:false,error:"unknown action"}`。
 - 每个动作都写审计 `actor="ai"`（如果带 intent 则存入 `Intent`）、emit `kind:"raw"` 事件；事件/审计 text 使用简短摘要（如 `exec-visible whoami → www-data（0.31s · 意图 L1）`、`file.list /var/www/html → 6 项`、`health mode=visible · 自由接管`、`screen 80 行`、`tunnel.start tun-abc123`）。`Result` 不进入事件流（只进 HTTP 响应与审计摘要）。
 
+
+### 2.3.1 RAW 增补：`session.save` / `stabilize`（2026-12-15）
+
+- `session.save`：params 同 `model.Session`（`url` 必填），调用 `SaveSession` 新建或更新会话；成功返回已保存会话（含生成 ID），摘要 `session.save <name> → <id>`；不把密码写入事件文本。
+- `stabilize`：params 同 `model.StabilizeRequest`（`sessionId/mode/host/port/filename/targetDir/timeoutSec`），调用 `StabilizeSession` 将 WebShell 转为反向/正向稳定 Shell；每个转换步骤额外 emit 一条 `raw` 事件（`stabilize <stage> · <title>`），成功摘要 `stabilize <mode> → <sessionId> (<url>)`，失败返回 error 文本且不修改原会话。
+- 用途：AI 接管者可从零创建一个 WebShell 会话、执行侦察并升级稳定 Shell，全程留痕在 RAW 事件流与 `audit.jsonl`（`actor=ai`）。
+
 ### 2.4 Headless 服务（`ServeHeadless`）
 
 - 调用 `core.Start()`，把 emitter 设为 SSE hub 广播（`Channel` 缓冲 64，慢客户端丢事件）；`defer core.Shutdown()`。
@@ -288,7 +295,7 @@ func (m *Manager) Test(ctx context.Context, conn model.ServiceConn) (model.TestR
 - **必须接真实 API 的交互**（其余纯视觉保留）：
   1. 设置：主题切换（即时 + `SaveSettings`）、AI 模式下拉（`SaveSettings`）、AI 接管开关/按钮（`SetRawEnabled(!enabled)`，成功后更新状态栏 RAW 与设置页，token 变更刷新提示词）、复制接管提示词（用当前 `RawInfo.endpoint`/`token`，格式 `POST <endpoint>/raw` + `Authorization: Bearer <token>` + 可用 actions）、RAW 外部操作记录（`RawLog(50)`，空则隐藏）、离线开关持久化。`?page=`、`?wv=`、`?theme=` 预览参数可保留。
   2. 会话：侧边上下 50/50 会话树 + 文件面板保持；树由 sessions/tunnels 动态生成（按 `Group` 分组；隧道挂在 `SessionID` 对应会话下，`listen` 监听器作为独立节点；reverse 会话正常显示）。点击切换当前会话并刷新文件面板/头信息/文件页签；新建连接按钮（顶部 `+` 或会话头）打开真实表单弹窗（Name/URL/Lang 仅 PHP/Payload 四选/Param/Password/Proxy/Group），`SaveSession` 后可勾选测试（`TestSession`）并刷新；删除会话入口可放在表单/会话头菜单（`DeleteSession` 带确认）。
-  3. 终端：输入框已是自适应 textarea（Enter 执行 / Shift+Enter 换行 / IME 不误触）；`Exec(current.id, cmd)` 真实命令块（stdout+stderr 合并展示，退出码/耗时；出错显示错误块）；预设 canned 输出删除；多行作为一条命令发送；粘贴弹窗「粘贴并运行」逐行 `Exec`；复制输出/复制命令/重跑保留；reverse 会话输入走 `WriteSession`，输出经事件流追加（简单只读+输入即可）；命令块上的 AI 意图字段从事件/审计取（普通人工执行显示 人工 / 审计无 intent 可省略）。
+  3. 终端：默认终端内联输入（提示符后键入，Enter 发送 / Backspace 编辑 / ↑↓ 历史 / Esc 清行 / 粘贴多行自动进入预输入）；右上「预输入」按钮打开自适应 textarea 浮层（Enter 推送 / Shift+Enter 换行 / Esc 收起）；稳定 Shell 仅 `WriteSession` 写入并靠事件流输出，不追加本地命令块；`Exec(current.id, cmd)` 真实命令块（stdout+stderr 合并展示，退出码/耗时；出错显示错误块）；预设 canned 输出删除；多行作为一条命令发送；粘贴弹窗「粘贴并运行」逐行 `Exec`；复制输出/复制命令/重跑保留；reverse 会话输入走 `WriteSession`，输出经事件流追加（简单只读+输入即可）；命令块上的 AI 意图字段从事件/审计取（普通人工执行显示 人工 / 审计无 intent 可省略）。
   4. 文件：左栏文件面板与工作台「文件」页签用 `ListFiles(current.id, path)` 渲染真实条目（目录可双击进入、面包屑返回）；上传（隐藏 `<input type=file>` 读 base64 → `WriteFile`）、新建文件夹（输入名字 → `Mkdir`）、刷新；选中显示大小/权限；下载（`ReadFile` → Blob 下载，base64 时先 decode）、编辑（`ReadFile` 文本 → 弹窗编辑 → `WriteFile`）、删除（确认 → `DeleteFile`）。文件页签保留传输队列/本地工作区视觉，队列可展示最近一次传输状态。空会话/无连接时给清晰空态与错误 toast。
   5. 隧道：页签与卡片用 `ListTunnels()` 按当前会话过滤（监听器在无会话时也展示或单独区）；启停 `StartTunnel/StopTunnel`、新建 `CreateTunnel`（弹窗或 prompt 选择 kind/监听地址/目标地址）+ 自动 Start、复制地址、预检按钮 `PreflightTunnel` 显示结果；连接数/状态实时来自后端；卡片按钮都可用。
   6. 服务：左侧列表用 `ListServices()`；Redis 面板按 §5 的 `keys`/`get`/`cmd` 接 `CallService`；MySQL 面板 `databases`/`tables`/`query`；FTP 面板 `ls`/`read`/`write`/`delete`/`mkdir`；SSH（及其他可用类型）提供命令执行 `exec`；通用面板提供「测试连接」`TestService` 并显示结果；新建连接弹窗的 26 种类型保留，保存时 `SaveService`（默认端口自填），成功后刷新列表并选中；删除入口可选。调用失败 toast 错误信息，不假装成功。
@@ -304,3 +311,60 @@ func (m *Manager) Test(ctx context.Context, conn model.ServiceConn) (model.TestR
 - 各代理只跑与自己包相关的：`go test ./internal/<你的包>`、`go vet ./internal/<你的包>`；全量构建/集成测试由主代理收口。因为其他包可能还是桩，**不要因为别人包未完成而修改别人的文件**。
 - 不新建/长期保留 `.php` 文件在仓库内；测试临时目录用完清理（用 `t.TempDir()`；不要用 shell `rm`/shutil.rmtree，Windows 安全钩子会拦，Go 测试天然清理）。
 - 汇报格式：完成内容、修改/新增文件清单、验证命令与结果、遗留问题/契约偏差。
+
+## 10. Shell 扩展能力增补（2026-12-15）
+
+- `model.Session` 新增 `Note string`（备注）；`model.Settings` 新增 `ExtPanel ExtPanelConfig{Order []string, Enabled map[string]bool}`，默认开启 overview/caps/tty/tunnels/activity，`snippets`（快捷命令）默认关闭；`GetSettings` / `SaveSettings` 自动补全缺失组件并忽略未知 ID。
+- 新增 Core 方法（Wails 绑定与 `/api/invoke` 反射分发自动可用）：
+  - `PatchSession(id string, patch model.SessionPatch) (model.Session, error)`：仅修改 Name/Group/Note，空名称报错。
+  - `UpgradeSession(req model.UpgradeSessionRequest) (model.UpgradeResult, error)`：仅 `cmd_get`/`cmd_post`；经命令通道探测 → 分块写入（Unix base64 / Windows PowerShell）→ 回读长度校验 → HTTP 握手验证 → 原地切换会话协议；失败清理临时文件并保持会话不变；过程通过 `session/upgrade-step` 事件推送步骤。
+  - `SetCmdBridge(sessionID string, enabled bool) (model.Session, error)`：切换 `Extra["cmdBridge"]="1"` 与能力 `exec/file/file:cmd`；启用后 `ListFiles/ReadFile/WriteFile/DeleteFile/Mkdir/RenameFile` 经命令通道执行。
+  - `DetectTTY(sessionID string) (model.TTYDetectResult, error)` 与 `ApplyTTYFix(sessionID, technique string) (model.TTYFixResult, error)`：当前仅支持 `script` 技法，成功后 `Extra["ttyWrapper"]="script"`，`Exec` 自动使用 `script -qc <cmd> /dev/null` 包装。
+- 前端：顶栏 `--wails-draggable: drag` / 控件 `no-drag`；`#ctxMenu` 自定义右键菜单；`#extPanel` 扩展面板与 `#extModalRoot` 弹窗（升级/组件管理/备注/命令桥）；`#filesUpsell` 文件能力不足引导。
+
+## 11. 稳定 Shell 与 Shell 类型标签（2026-12-15 增补）
+
+- `model.Session.Kind` 新增 `bind`（正向 Shell）；`reverse` / `bind` 会话由连接事件自动登记，`Extra` 带 `shellType`、`stableMode`、`originSessionId`、`scriptPath`，`WriteSession` 直接写入持久连接，输出经 `terminal/output` 事件回显。会话头新增 `hType` 标签，会话树与扩展面板同步显示类型（WebShell / 反向 Shell / 正向 Shell）。
+- 新增 `StabilizeSession(req model.StabilizeRequest) (model.StabilizeResult, error)`：
+  - `mode=reverse`：在本机创建并启动 `listen` 隧道（`0.0.0.0:<port>`），经命令通道分块写入 `tunnel_*.php` 代理（回读长度校验），以 PHP CLI 后台启动 `--reverse <host> <port>`，等待目标回连后登记为 `reverse` 会话。
+  - `mode=bind`：写入并启动代理 `--bind <host> <port>`，由 `tunnel.Manager.DialConn` 主动连接目标端口并登记为 `bind` 会话。
+  - 任一步失败会停止/删除监听、关闭连接、结束代理进程并删除目标侧脚本；原 WebShell 保持不变。
+  - 前置条件：目标可执行 `php` CLI（Linux 端自动优先 `script -qc /bin/sh /dev/null` 提供 PTY，Windows 为 `cmd.exe` 管道）。
+- `extPanel` 新增默认开启组件 `stable`（稳定 Shell）；「生成 Shell」文案统一为「生成 WebShell」。
+
+## 12. 真实终端（xterm.js）与 PTY 尺寸同步（2026-12-15 增补）
+
+- 前端：稳定 Shell（`reverse` / `bind`）的终端页签改用随包静态资源 `frontend/src/assets/xterm/xterm.min.js`：
+  - `#xtermWrap > #xterm` 仅在稳定 Shell 显示；WebShell 仍用 `#termBlocks` + 内联提示符 + `#preInput` 浮层。
+  - `xterm.onData(data) -> WriteSession(sessionId, data)` 按原始字节直通（含 `\r`、`\x7f`、`\x03`、方向键转义序列、粘贴），写入按队列串行化；`terminal/output` 事件直接 `xterm.write(output)`，不再生成命令块。
+  - 选中文本自动复制；xterm 右键菜单提供「复制选中 / 粘贴 / 清屏」；`fitXterm()` 按容器尺寸 `xterm.resize(cols, rows)`，防抖后调用 `ResizeSession`。
+  - 首次进入会话用 `Screen(sessionId, 4000)` 恢复后端持久化的终端历史；输出缓存 `revBuf` 按已渲染长度补齐隐藏期间的新输出。
+- 后端：
+  - `Core.Screen(sessionID string, lines int) string`：返回该会话近 `lines` 行终端输出（ANSI 原样，来自 `screenBuffer`）。
+  - `Core.ResizeSession(sessionID string, cols, rows int) error`：仅稳定 Shell；`cols 20..500`、`rows 5..200`；仅当 `Extra["agentProto"]=="2"` 时经 `WriteConn` 发送带内控制帧 `\x00LGSRESIZE:<cols>,<rows>\n`；旧代理静默忽略。
+  - `StabilizeSession` 请求新增 `cols` / `rows`（默认 100/30），启动代理时传入 `--cols/--rows`；成功后标记 `Extra["agentProto"]="2"`。
+  - 代理（`generator.StableAgent`）：解析 `--cols/--rows`；Unix 下启动 `TERM=xterm-256color <script> -qc 'stty rows R cols C 2>/dev/null; exec /bin/sh' /dev/null` 提供 PTY 与初始尺寸；主循环识别 `\x00LGSRESIZE:` 控制帧，不转发给 shell，而是遍历 `/proc` 找到 shell 控制端 `/dev/pts/N` 并执行 `stty -F <pts> rows R cols C`（触发 SIGWINCH），随后继续转发普通输入字节。
+  - `terminal/output` 原始输出事件保持 1KB 分块转发；UTF-8 多字节边界仍按字节透传（终端侧 xterm 处理解码）。
+
+## 12. 正向复用 Web 端口 / 握手校验 / 窗口居中（2026-12-15 增补）
+
+- `StabilizeSession` 新增 `mode="http"`（正向 Shell · 复用 Web 端口）：
+  - 生成 `generator.HTTPAgent(token)` 单文件 PHP 代理（内嵌随机 token），经命令通道写入并用 PHP CLI 以 `--worker <cols> <rows>` 后台启动；
+  - 目标侧 worker 持有 PTY，通过 `sys_get_temp_dir()/lgs_h_<token16>` 下文件与 Web 端点交换 stdin/stdout；Web 端点鉴权后提供 `op=ping|io|resize|close`，沿用现有 Web 端口，不新开端口、不依赖目标出站；
+  - `StabilizeRequest.PublicURL` 可覆盖部署脚本访问地址（默认由 WebShell URL 同目录推导）；
+  - 会话登记为 `kind=bind`，`Extra` 含 `transport=http`、`stableMode=http`、`shellType=bind`、`connId`（`h` 前缀）、`agentProto=2`，前端 `shellTypeInfo` 显示「正向 Shell · HTTP」。
+- Go 侧 `httpStableConn`（`internal/api/httpshell.go`）循环 `POST op=io&off=<offset>&wait=80`，携带待发送 stdin 并解析 `X-Lgs-Offset` 与 `X-Lgs-Alive`；`WriteSession` / `ResizeSession` 按 `Extra["transport"]=="http"` 路由到该连接；端点失效/worker 退出时自动标记会话离线并发送 `session/offline` 事件；删除会话或应用退出时 `op=close` 关闭 worker。
+- 正向 bind 握手：稳定代理 bind 模式接受连接后先发送 `LGS_STABLE:<token>\n`，`StabilizeSession` 以 `--token` 启动并在 `tunnel.Manager.DialConn` 读取校验；连到普通 Web 端口/其他服务时返回握手不匹配并清理现场，不再误报已连接。
+- 连接地址解析：`normalizeDialHost` 将 `host:port` / URL 归一化为纯主机，端口统一取 `StabilizeRequest.Port`，修复 `[10.8.0.6:32807]:4444` 地址拼装错误。
+- 桌面窗口：`main.go` 初始 1280×820、最小 1000×620；`OnDomReady` 按当前/主屏逻辑尺寸的 86%×84% 自适应（上限 1320×860，下限保护）并调用 `WindowSetSize` + `WindowCenter`，高 DPI 下不再铺满屏幕。
+- RAW 清理动作：`session.delete {id}` 删除会话（联动清理关联隧道/终端缓冲/连接），`tunnel.delete {id}` 停止并删除监听/隧道定义；供 AI 通过 RAW 清理测试环境。
+
+## 13. 稳定 Shell 文件管理（2026-12-15 增补）
+
+- 稳定 Shell（`kind=reverse|bind`，含 `transport=http`）支持与 WebShell 一致的文件 API：`ListFiles` / `ReadFile` / `WriteFile` / `DeleteFile` / `Mkdir` / `RenameFile`；`internal/api/files.go` 按会话类型路由到 `internal/api/stablefiles.go`。
+- 代理协议（`agentProto=3`，`StabilizeSession` 创建的新代理）：
+  - 请求帧（Logos → 代理，经 PTY 输入流带内发送，不进入 shell）：`\x00LGSFILE:<id>:<base64(json)>\n`，`op=list|read|write|delete|mkdir|rename`；写入按 128 KiB 分块，读取按 256 KiB 分块并返回 `offset/size/eof`。
+  - 响应帧（代理 → Logos）：`\x00LGSFRSP:<id>:<base64(json)>\n`；Go 侧 `tunnel.StableOutputFilter` 与 HTTP 通道过滤器按连接缓冲并剥离响应帧（支持跨 chunk 拆分），不会写入 xterm 或命令块。
+  - PHP 代理（`generator.StableAgent` 与 `generator.HTTPAgent`）内置 `lgs_file_handle` 直接调用 PHP 文件函数；Windows 下子进程 stdout/stderr 改写临时文件轮询（`lgs_read_file_append`），避开 `proc_open` 管道在 Windows 上无法非阻塞且阻塞主循环的问题。
+- 开关：`Core.SetStableFiles(sessionID string, enabled bool) (model.Session, error)` 更新 `Extra["fileEnabled"]` 与 `capabilities`（`exec/pty` 之外增删 `file`），写入审计并推送 `session/files`；`agentProto<3` 启用报错；关闭后文件 API 直接拒绝请求。新建稳定 Shell 默认开启，可在扩展面板能力区或文件页签随时关闭。
+- 对应测试：`internal/tunnel/frames_test.go`（帧过滤）、`internal/api/stablefiles_test.go`（TCP/HTTP 假代理往返与开关校验）、`internal/api/stablefiles_php_test.go`（真实 PHP bind 代理集成，无 php CLI 时跳过）。

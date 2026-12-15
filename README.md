@@ -57,6 +57,12 @@ wails build               # 重新生成 build/bin/logos.exe（会更新 fronten
 - **会话管理**：增删改查、连通性测试、能力记录、分组树（WebShell / 反连 / 隧道节点）
 - **终端**：命令块（stdout/stderr/退出码/耗时）、多行命令、自适应高度输入区、粘贴预览（多行不自动执行）、复制输出/命令、重跑；reverse 会话走 `WriteSession` + 事件流输出
 - **文件**：列出/读取/写入/删除/新建目录/重命名，侧栏文件面板 + 工作台文件页签（上传、下载、编辑、路径导航、传输状态）
+- **窗口与交互**：无边框窗口顶栏拖拽区 + 双击最大化；全局自定义右键菜单（会话树/文件/命令块/隧道/终端），输入框保留原生编辑菜单；会话右键重命名、编辑备注、移动分组（`PatchSession`）；右上「预输入」按钮可展开浮层编辑长命令后推送
+- **窗口**：桌面窗口启动时按当前屏幕逻辑尺寸自适应（上限 1320×860）并居中显示，最小 1000×620，避免高 DPI 缩放下铺满全屏
+- **Shell 扩展面板**：工作台右侧可折叠面板（概况、能力与升级、终端固化、快捷命令、隧道与回连、最近活动），右上角齿轮自定义组件开关与顺序，配置持久化在 `settings.extPanel`，快捷命令默认关闭
+- **稳定 Shell（反向 / 正向 / 复用 Web 端口）**：WebShell 可通过命令通道写入 `tunnel.php` 式 PHP 代理并以目标 PHP CLI 后台启动，转为持久交互的稳定 Shell；除反向回连与正向 bind 外，新增「正向 Shell · 复用 Web 端口」模式，把 PTY 通道封装为 HTTP 请求复用现有 Web 端口（适合容器只映射一个 Web 端口或正向端口不可达），无需开放新端口、不依赖目标出站；正向 bind 连接时校验代理握手，避免误连 Web 服务。会话头、会话树与扩展面板展示类型标签（WebShell / 反向 Shell / 正向 Shell / 正向 Shell · HTTP）。稳定 Shell 的终端页签使用 **xterm.js 真实终端**：原始 PTY 字节流（ANSI 颜色、光标、全屏程序、Ctrl+C/Ctrl+D、方向键、Tab、粘贴）由事件流直接写入 xterm，键盘输入按原始字节经 `WriteSession` 直通目标 PTY；窗口或面板尺寸变化通过 `ResizeSession` 同步目标 PTY 行列（新代理 `agentProto=3`），切换会话/重开界面可经 `Screen` 恢复历史输出。稳定 Shell 同样支持文件管理（列出/读取/写入/删除/新建目录/重命名），通过带内文件帧由 PHP 代理直接执行；可在扩展面板能力区或文件页签按会话开启/关闭（`SetStableFiles`），关闭后不发送文件请求以避免影响连接稳定性；旧代理（`agentProto<3`）提示重新生成稳定 Shell。WebShell 仍按命令块展示结果并保留内联命令提示符与「预输入」浮层。
+- **命令壳升级与命令桥**：`cmd_get` / `cmd_post` 不再直接报「目录加载失败」，文件页签展示升级引导；`UpgradeSession` 经命令通道分块写入并校验 Logos/mini Shell 后原地切换会话；可选 `SetCmdBridge` 启用降级文件能力（`file:cmd`）
+- **终端固化**：`DetectTTY` 检测 tty/TERM/工具，`ApplyTTYFix` 启用 `script` 命令包装器（每条命令经伪终端执行）
 
 ### 正向 / 反向 Shell 与隧道
 
@@ -95,7 +101,7 @@ wails build               # 重新生成 build/bin/logos.exe（会更新 fronten
 - 顶栏「AI 接管」开关或设置页开关；开启生成 32 位 hex Bearer token，关闭即吊销并停止监听（桌面版）；token 轮换
 - 无审批队列：自由接管；**意图机制**保留，`intent` 写入审计与事件（`hypothesis/expected/criteria/evidence`）
 - 本机 `POST /raw`（默认 `127.0.0.1:9222`，仅回环），统一响应 `{ok, action, result, error}`
-- 支持动作：`health`、`screen`、`exec-visible`、`file.list`、`file.read`、`file.write`、`file.delete`、`file.mkdir`、`session.list`、`tunnel.list`、`tunnel.start`、`tunnel.stop`、`service.call`、`plugin.invoke`、`plugin.list`
+- 支持动作：`health`、`screen`、`exec-visible`、`file.list`、`file.read`、`file.write`、`file.delete`、`file.mkdir`、`session.list`、`session.save`、`stabilize`、`tunnel.list`、`tunnel.start`、`tunnel.stop`、`service.call`、`plugin.invoke`、`plugin.list`
 - 所有动作写 `actor="ai"` 审计并发出 `raw` 事件；前端在底部悬浮窗显示事件流并自动收起
 - 示例：
 

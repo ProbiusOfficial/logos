@@ -76,6 +76,14 @@ type Core struct {
 	screenMu sync.Mutex
 	screens  map[string]*screenBuffer
 
+	// httpMu guards single-port HTTP stable-shell connections.
+	httpMu    sync.Mutex
+	httpConns map[string]*httpStableConn
+
+	// stableFileMu guards in-band stable-shell file request waiters.
+	stableFileMu      sync.Mutex
+	stableFileWaiters map[string]chan stableFileResponse
+
 	// Self-update state; the function hooks are overridden in tests so the
 	// replace/relaunch path never exits the test process.
 	updateMu       sync.Mutex
@@ -122,15 +130,19 @@ func NewCore(opts Options) (*Core, error) {
 	}
 
 	c := &Core{
-		opts:    opts,
-		dataDir: dataDir,
-		mode:    opts.Mode,
-		version: opts.Version,
-		store:   st,
-		audit:   al,
-		screens: map[string]*screenBuffer{},
+		opts:              opts,
+		dataDir:           dataDir,
+		mode:              opts.Mode,
+		version:           opts.Version,
+		store:             st,
+		audit:             al,
+		screens:           map[string]*screenBuffer{},
+		httpConns:         map[string]*httpStableConn{},
+		stableFileWaiters: map[string]chan stableFileResponse{},
 	}
 	c.tunnels = tunnel.NewManager(c.onTunnelNotify)
+	c.tunnels.SetStableFrameHandler(c.dispatchStableFileFrame)
+	c.reconcileStableSessions()
 	c.services = services.NewManager()
 	c.plugins = plugins.NewHost(pluginsDir)
 	_ = c.plugins.InstallSamples()
@@ -179,6 +191,29 @@ func NewCore(opts Options) (*Core, error) {
 	}
 
 	return c, nil
+}
+
+// reconcileStableSessions marks persisted reverse/bind sessions offline on
+// boot: their live TCP connections only exist in the tunnel manager of the
+// process that accepted or dialed them, so after a restart the old connId is
+// stale. Leaving state=online would let the UI send keys into a dead lookup.
+func (c *Core) reconcileStableSessions() {
+	now := time.Now().UnixMilli()
+	for _, raw := range c.store.List(store.ColSessions) {
+		var s model.Session
+		if json.Unmarshal(raw, &s) != nil {
+			continue
+		}
+		if s.Kind != "reverse" && s.Kind != "bind" {
+			continue
+		}
+		if s.State == "offline" {
+			continue
+		}
+		s.State = "offline"
+		s.UpdatedAt = now
+		_ = c.putSession(s)
+	}
 }
 
 func storeIsEmpty(st *store.Store) bool {
@@ -240,6 +275,7 @@ func (c *Core) Shutdown() {
 	c.rawMu.Unlock()
 	c.writeTokenFile("")
 
+	c.closeAllHTTPStableConns()
 	if c.tunnels != nil {
 		c.tunnels.StopAll()
 	}
@@ -338,10 +374,44 @@ func (c *Core) GetSettings() model.Settings {
 			if s.TerminalFontSize == 0 {
 				s.TerminalFontSize = def.TerminalFontSize
 			}
+			s.ExtPanel = normalizeExtPanel(s.ExtPanel)
 			return s
 		}
 	}
 	return def
+}
+
+// normalizeExtPanel keeps known module IDs once, appends missing modules in
+// default order and fills missing visibility flags from defaults.
+func normalizeExtPanel(cfg model.ExtPanelConfig) model.ExtPanelConfig {
+	def := model.DefaultExtPanelConfig()
+	ids := model.ExtPanelModuleIDs()
+	known := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		known[id] = true
+	}
+	out := model.ExtPanelConfig{Order: make([]string, 0, len(ids)), Enabled: make(map[string]bool, len(ids))}
+	seen := make(map[string]bool, len(ids))
+	for _, id := range cfg.Order {
+		id = strings.TrimSpace(id)
+		if known[id] && !seen[id] {
+			out.Order = append(out.Order, id)
+			seen[id] = true
+		}
+	}
+	for _, id := range ids {
+		if !seen[id] {
+			out.Order = append(out.Order, id)
+		}
+	}
+	for _, id := range ids {
+		if v, ok := cfg.Enabled[id]; ok {
+			out.Enabled[id] = v
+		} else {
+			out.Enabled[id] = def.Enabled[id]
+		}
+	}
+	return out
 }
 
 // SaveSettings validates and persists user preferences. RawEnabled is owned by
@@ -363,6 +433,7 @@ func (c *Core) SaveSettings(s model.Settings) error {
 	if s.TerminalFontSize > 18 {
 		s.TerminalFontSize = 18
 	}
+	s.ExtPanel = normalizeExtPanel(s.ExtPanel)
 	c.rawMu.Lock()
 	s.RawEnabled = c.rawEnabled
 	c.rawMu.Unlock()

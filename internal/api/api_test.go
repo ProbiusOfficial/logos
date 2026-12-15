@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -52,7 +53,7 @@ func TestBootstrapDefaultsAndEmptyLists(t *testing.T) {
 	if b.Version != "0.1.0" || b.Mode != "desktop" || b.DataDir != c.dataDir {
 		t.Fatalf("unexpected bootstrap: %+v", b)
 	}
-	if b.Settings != model.DefaultSettings() {
+	if !reflect.DeepEqual(b.Settings, model.DefaultSettings()) {
 		t.Fatalf("default settings mismatch: %+v", b.Settings)
 	}
 	if b.Raw.Enabled || b.Raw.Token != "" || b.Raw.Endpoint != "http://127.0.0.1:9222" || b.Raw.Mode != "visible" {

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -174,7 +175,7 @@ func TestServeHeadlessStaticInvokeSSEAndRaw(t *testing.T) {
 	if err := json.Unmarshal(boot.Result, &bs); err != nil {
 		t.Fatalf("decode bootstrap: %v", err)
 	}
-	if bs.Version != "0.1.0" || bs.Mode != "headless" || bs.DataDir != dir || bs.Settings != model.DefaultSettings() {
+	if bs.Version != "0.1.0" || bs.Mode != "headless" || bs.DataDir != dir || !reflect.DeepEqual(bs.Settings, model.DefaultSettings()) {
 		t.Fatalf("unexpected bootstrap: %+v", bs)
 	}
 

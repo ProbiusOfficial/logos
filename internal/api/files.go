@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -14,6 +15,9 @@ func (c *Core) ListFiles(sessionID, path string) ([]model.FileEntry, error) {
 	sess, err := c.getSession(strings.TrimSpace(sessionID))
 	if err != nil {
 		return nil, err
+	}
+	if isStableSession(sess) {
+		return c.stableListFiles(sess, path)
 	}
 	client, ctx, cancel, err := c.newPayloadClient(sess, fileTimeout)
 	if err != nil {
@@ -37,6 +41,9 @@ func (c *Core) ReadFile(sessionID, path string) (model.FileContent, error) {
 	if err != nil {
 		return model.FileContent{}, err
 	}
+	if isStableSession(sess) {
+		return c.stableReadFile(sess, path)
+	}
 	client, ctx, cancel, err := c.newPayloadClient(sess, fileTimeout)
 	if err != nil {
 		return model.FileContent{}, err
@@ -51,6 +58,22 @@ func (c *Core) WriteFile(sessionID, path, content string, base64 bool) error {
 	sess, err := c.getSession(strings.TrimSpace(sessionID))
 	if err != nil {
 		return err
+	}
+	if isStableSession(sess) {
+		var raw []byte
+		if base64 {
+			raw, err = decodeStableBase64(content)
+			if err != nil {
+				return fmt.Errorf("写入内容不是合法的 base64: %w", err)
+			}
+		} else {
+			raw = []byte(content)
+		}
+		if err := c.stableWriteFile(sess, path, raw); err != nil {
+			return err
+		}
+		c.auditEvent("human", "file.write", sess.ID, path, true, nil)
+		return nil
 	}
 	client, ctx, cancel, err := c.newPayloadClient(sess, fileTimeout)
 	if err != nil {
@@ -70,6 +93,13 @@ func (c *Core) DeleteFile(sessionID, path string) error {
 	if err != nil {
 		return err
 	}
+	if isStableSession(sess) {
+		if err := c.stableDeleteFile(sess, path); err != nil {
+			return err
+		}
+		c.auditEvent("human", "file.delete", sess.ID, path, true, nil)
+		return nil
+	}
 	client, ctx, cancel, err := c.newPayloadClient(sess, fileTimeout)
 	if err != nil {
 		return err
@@ -88,6 +118,13 @@ func (c *Core) Mkdir(sessionID, path string) error {
 	if err != nil {
 		return err
 	}
+	if isStableSession(sess) {
+		if err := c.stableMkdir(sess, path); err != nil {
+			return err
+		}
+		c.auditEvent("human", "file.mkdir", sess.ID, path, true, nil)
+		return nil
+	}
 	client, ctx, cancel, err := c.newPayloadClient(sess, fileTimeout)
 	if err != nil {
 		return err
@@ -105,6 +142,13 @@ func (c *Core) RenameFile(sessionID, oldPath, newPath string) error {
 	sess, err := c.getSession(strings.TrimSpace(sessionID))
 	if err != nil {
 		return err
+	}
+	if isStableSession(sess) {
+		if err := c.stableRenameFile(sess, oldPath, newPath); err != nil {
+			return err
+		}
+		c.auditEvent("human", "file.rename", sess.ID, oldPath+" → "+newPath, true, nil)
+		return nil
 	}
 	client, ctx, cancel, err := c.newPayloadClient(sess, fileTimeout)
 	if err != nil {

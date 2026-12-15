@@ -187,25 +187,43 @@ func (a *cmdAdapter) Exec(ctx context.Context, c *Client, command string) (model
 }
 
 func (a *cmdAdapter) List(ctx context.Context, c *Client, dir string) ([]model.FileEntry, error) {
+	if c.cmdBridgeEnabled() {
+		return c.cmdBridgeList(ctx, dir)
+	}
 	return nil, errFilesUnsupported(a.id, "文件列表")
 }
 
 func (a *cmdAdapter) Read(ctx context.Context, c *Client, p string) ([]byte, error) {
+	if c.cmdBridgeEnabled() {
+		return c.cmdBridgeRead(ctx, p)
+	}
 	return nil, errFilesUnsupported(a.id, "读取文件")
 }
 
 func (a *cmdAdapter) Write(ctx context.Context, c *Client, p string, raw []byte) error {
+	if c.cmdBridgeEnabled() {
+		return c.cmdBridgeWrite(ctx, p, raw)
+	}
 	return errFilesUnsupported(a.id, "写入文件")
 }
 
 func (a *cmdAdapter) Delete(ctx context.Context, c *Client, p string) error {
+	if c.cmdBridgeEnabled() {
+		return c.cmdBridgeDelete(ctx, p)
+	}
 	return errFilesUnsupported(a.id, "删除文件")
 }
 
 func (a *cmdAdapter) Mkdir(ctx context.Context, c *Client, p string) error {
+	if c.cmdBridgeEnabled() {
+		return c.cmdBridgeMkdir(ctx, p)
+	}
 	return errFilesUnsupported(a.id, "新建目录")
 }
 
 func (a *cmdAdapter) Rename(ctx context.Context, c *Client, oldPath, newPath string) error {
+	if c.cmdBridgeEnabled() {
+		return c.cmdBridgeRename(ctx, oldPath, newPath)
+	}
 	return errFilesUnsupported(a.id, "重命名")
 }

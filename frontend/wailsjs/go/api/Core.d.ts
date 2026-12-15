@@ -3,6 +3,8 @@
 import {model} from '../models';
 import {http} from '../models';
 
+export function ApplyTTYFix(arg1:string,arg2:string):Promise<model.TTYFixResult>;
+
 export function ApplyUpdate():Promise<void>;
 
 export function Bootstrap():Promise<model.Bootstrap>;
@@ -22,6 +24,8 @@ export function DeleteSession(arg1:string):Promise<void>;
 export function DeleteTunnel(arg1:string):Promise<void>;
 
 export function DetectSession(arg1:model.DetectRequest):Promise<model.DetectResult>;
+
+export function DetectTTY(arg1:string):Promise<model.TTYDetectResult>;
 
 export function Exec(arg1:string,arg2:string):Promise<model.ExecResult>;
 
@@ -47,6 +51,8 @@ export function ListTunnels():Promise<Array<model.Tunnel>>;
 
 export function Mkdir(arg1:string,arg2:string):Promise<void>;
 
+export function PatchSession(arg1:string,arg2:model.SessionPatch):Promise<model.Session>;
+
 export function PreflightTunnel(arg1:model.TunnelRequest):Promise<model.TestResult>;
 
 export function RawHandler():Promise<http.Handler>;
@@ -57,11 +63,17 @@ export function ReadFile(arg1:string,arg2:string):Promise<model.FileContent>;
 
 export function RenameFile(arg1:string,arg2:string,arg3:string):Promise<void>;
 
+export function ResizeSession(arg1:string,arg2:number,arg3:number):Promise<void>;
+
 export function SaveService(arg1:model.ServiceConn):Promise<model.ServiceConn>;
 
 export function SaveSession(arg1:model.Session):Promise<model.Session>;
 
 export function SaveSettings(arg1:model.Settings):Promise<void>;
+
+export function Screen(arg1:string,arg2:number):Promise<string>;
+
+export function SetCmdBridge(arg1:string,arg2:boolean):Promise<model.Session>;
 
 export function SetEmitter(arg1:any):Promise<void>;
 
@@ -69,7 +81,11 @@ export function SetPluginEnabled(arg1:string,arg2:boolean):Promise<void>;
 
 export function SetRawEnabled(arg1:boolean):Promise<model.RawInfo>;
 
+export function SetStableFiles(arg1:string,arg2:boolean):Promise<model.Session>;
+
 export function Shutdown():Promise<void>;
+
+export function StabilizeSession(arg1:model.StabilizeRequest):Promise<model.StabilizeResult>;
 
 export function Start():Promise<void>;
 
@@ -80,6 +96,8 @@ export function StopTunnel(arg1:string):Promise<void>;
 export function TestService(arg1:string):Promise<model.TestResult>;
 
 export function TestSession(arg1:string):Promise<model.TestResult>;
+
+export function UpgradeSession(arg1:model.UpgradeSessionRequest):Promise<model.UpgradeResult>;
 
 export function WriteFile(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<void>;
 

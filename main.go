@@ -128,10 +128,10 @@ func runDesktop(f cliFlags, version string) {
 
 	err = wails.Run(&options.App{
 		Title:            "Logos",
-		Width:            1440,
-		Height:           900,
-		MinWidth:         1100,
-		MinHeight:        700,
+		Width:            1280,
+		Height:           820,
+		MinWidth:         1000,
+		MinHeight:        620,
 		Frameless:        true,
 		AssetServer:      &assetserver.Options{Assets: assets},
 		BackgroundColour: &options.RGBA{R: 244, G: 241, B: 233, A: 1},
@@ -142,6 +142,44 @@ func runDesktop(f cliFlags, version string) {
 			if err := core.Start(); err != nil {
 				log.Printf("logos: start: %v", err)
 			}
+		},
+		// Fit and center the frameless window on the active monitor so high-DPI
+		// scaling cannot push the initial window over the whole screen.
+		OnDomReady: func(ctx context.Context) {
+			w, h := 1280, 820
+			if screens, err := wailsRuntime.ScreenGetAll(ctx); err == nil {
+				for _, sc := range screens {
+					if !sc.IsCurrent && !sc.IsPrimary {
+						continue
+					}
+					sw, sh := sc.Size.Width, sc.Size.Height
+					if sw > 0 && sh > 0 {
+						w = int(float64(sw) * 0.86)
+						h = int(float64(sh) * 0.84)
+						if w > 1320 {
+							w = 1320
+						}
+						if h > 860 {
+							h = 860
+						}
+						if w < 1000 {
+							w = sw - 24
+						}
+						if h < 640 {
+							h = sh - 48
+						}
+					}
+					break
+				}
+			}
+			if w < 960 {
+				w = 960
+			}
+			if h < 600 {
+				h = 600
+			}
+			wailsRuntime.WindowSetSize(ctx, w, h)
+			wailsRuntime.WindowCenter(ctx)
 		},
 		OnShutdown: func(ctx context.Context) {
 			core.Shutdown()

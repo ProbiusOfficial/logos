@@ -653,3 +653,90 @@ func TestScreenPersistsAcrossRestart(t *testing.T) {
 		t.Fatalf("screen did not persist across restart: %q", got)
 	}
 }
+
+func TestRawSessionSaveAndStabilizeActions(t *testing.T) {
+	c := newCoreForTest(t, "headless", false)
+	h := c.RawHandler()
+	info, err := c.SetRawEnabled(true)
+	if err != nil {
+		t.Fatalf("SetRawEnabled: %v", err)
+	}
+	bearer := "Bearer " + info.Token
+
+	rr, resp := doRaw(t, h, http.MethodPost, "/raw", bearer,
+		`{"action":"session.save","params":{"name":"raw-target","url":"http://127.0.0.1:1/shell.php","lang":"php","payload":"cmd_get","param":"cmd","group":"RAW"}}`)
+	if rr.Code != http.StatusOK || !resp.OK {
+		t.Fatalf("session.save failed: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	var saved model.Session
+	if err := json.Unmarshal(resp.Result, &saved); err != nil {
+		t.Fatalf("decode saved session: %v", err)
+	}
+	if !strings.HasPrefix(saved.ID, "s-") || saved.Name != "raw-target" || saved.Payload != "cmd_get" || saved.Kind != "webshell" {
+		t.Fatalf("unexpected saved session: %+v", saved)
+	}
+	if got := c.RawLog(1)[0]; got.Action != "session.save" || !got.OK || !strings.Contains(got.Summary, saved.ID) {
+		t.Fatalf("session.save raw audit: %+v", got)
+	}
+
+	rr, resp = doRaw(t, h, http.MethodPost, "/raw", bearer, `{"action":"session.save","params":{"name":"no-url"}}`)
+	if rr.Code != http.StatusOK || resp.OK || !strings.Contains(resp.Error, "url is required") {
+		t.Fatalf("session.save without url should fail: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+
+	rr, resp = doRaw(t, h, http.MethodPost, "/raw", bearer, `{"action":"stabilize","params":{"sessionId":"`+saved.ID+`","mode":"sideways","port":4444}}`)
+	if rr.Code != http.StatusOK || resp.OK || resp.Error == "" {
+		t.Fatalf("stabilize with bad mode should fail: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	rr, resp = doRaw(t, h, http.MethodPost, "/raw", bearer, `{"action":"stabilize","params":{"sessionId":"s-missing","mode":"reverse","host":"127.0.0.1","port":4444}}`)
+	if rr.Code != http.StatusOK || resp.OK {
+		t.Fatalf("stabilize with unknown session should fail: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestRawSessionAndTunnelDeleteActions(t *testing.T) {
+	c := newCoreForTest(t, "headless", false)
+	h := c.RawHandler()
+	info, err := c.SetRawEnabled(true)
+	if err != nil {
+		t.Fatalf("SetRawEnabled: %v", err)
+	}
+	bearer := "Bearer " + info.Token
+
+	saved, err := c.SaveSession(model.Session{
+		Kind: "webshell", Lang: "php", Name: "raw-del", URL: "http://127.0.0.1:1/shell.php",
+		Payload: "cmd_get", Param: "cmd",
+	})
+	if err != nil {
+		t.Fatalf("SaveSession: %v", err)
+	}
+	tn, err := c.CreateTunnel(model.TunnelRequest{Name: "raw-listen", Kind: "listen", ListenAddr: "127.0.0.1:0", SessionID: saved.ID})
+	if err != nil {
+		t.Fatalf("CreateTunnel: %v", err)
+	}
+
+	rr, resp := doRaw(t, h, http.MethodPost, "/raw", bearer, `{"action":"session.delete","params":{"id":"`+saved.ID+`"}}`)
+	if rr.Code != http.StatusOK || !resp.OK || !strings.Contains(string(resp.Result), `"deleted":true`) {
+		t.Fatalf("session.delete failed: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	if len(c.ListSessions()) != 0 {
+		t.Fatalf("session still present after RAW delete: %+v", c.ListSessions())
+	}
+
+	rr, resp = doRaw(t, h, http.MethodPost, "/raw", bearer, `{"action":"tunnel.delete","params":{"id":"`+tn.ID+`"}}`)
+	if rr.Code != http.StatusOK || !resp.OK || !strings.Contains(string(resp.Result), `"deleted":true`) {
+		t.Fatalf("tunnel.delete failed: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	if len(c.ListTunnels()) != 0 {
+		t.Fatalf("tunnel still present after RAW delete: %+v", c.ListTunnels())
+	}
+
+	rr, resp = doRaw(t, h, http.MethodPost, "/raw", bearer, `{"action":"session.delete","params":{}}`)
+	if rr.Code != http.StatusOK || resp.OK || !strings.Contains(resp.Error, "id is required") {
+		t.Fatalf("session.delete without id should fail: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	rr, resp = doRaw(t, h, http.MethodPost, "/raw", bearer, `{"action":"tunnel.delete","params":{"id":"tun-missing"}}`)
+	if rr.Code != http.StatusOK || resp.OK {
+		t.Fatalf("tunnel.delete unknown id should fail: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+}
