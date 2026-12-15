@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Logos · 新建连接弹窗 Demo</title>
+<style>
+:root{
+  --canvas:#12110f; --surface:#191815; --surface-2:#22201b; --surface-3:#2a2722;
+  --ink:#f1ece0; --muted:#a29b8b; --faint:#7d776b; --line:#32302a; --line-strong:#464238;
+  --primary:#ef6a45; --primary-fg:#1c110d; --primary-soft:#3a211a;
+  --success:#74c79c; --danger:#f07a6a; --danger-soft:#3a1d1a;
+  --violet:#a99bff; --violet-soft:rgba(169,155,255,.12); --violet-line:rgba(169,155,255,.34);
+  --amber:#d2a35a; --blue:#82b4dc;
+  --term-bg:#0e0d0b; --term-ink:#e6ddcd; --term-dim:#8d8373;
+  --rail-bg:#141310;
+  --font-sans:'Segoe UI','Microsoft YaHei',system-ui,sans-serif;
+  --font-mono:'Cascadia Mono',Consolas,monospace;
+  --font-serif:Georgia,'Songti SC','STSong','SimSun','Times New Roman',serif;
+}
+html[data-theme="light"]{
+  --canvas:#f4f1e9; --surface:#fcfaf5; --surface-2:#ece8dd; --surface-3:#e2ddcf;
+  --ink:#211f19; --muted:#716c5f; --faint:#8a8477; --line:#dcd7c9; --line-strong:#c8c2b1;
+  --primary:#d44a2a; --primary-fg:#fff8f3; --primary-soft:#f5e0d7;
+  --success:#2f7a57; --danger:#b53828; --danger-soft:#f7e5e1;
+  --violet:#6d5bd0; --violet-soft:rgba(109,91,208,.10); --violet-line:rgba(109,91,208,.30);
+  --amber:#9a6a22; --blue:#35617d;
+  --rail-bg:#ece8dd;
+}
+*{box-sizing:border-box;border-color:var(--line)}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{
+  display:flex;flex-direction:column;overflow:hidden;min-width:960px;
+  background:var(--canvas);color:var(--ink);
+  font:12.5px/1.5 var(--font-sans);-webkit-font-smoothing:antialiased;
+}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.mono{font-family:var(--font-mono)}
+
+/* ---------- fake app shell ---------- */
+.topbar{flex:none;height:50px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--canvas)}
+.brand{display:flex;align-items:center;gap:8px;font:19px var(--font-serif)}
+.brand-mark{width:22px;height:22px;display:grid;place-items:center;border:1px solid var(--primary);border-radius:6px;color:var(--primary);font:13px var(--font-mono)}
+.crumb{padding-left:12px;margin-left:6px;border-left:1px solid var(--line);font:11px var(--font-mono);color:var(--faint)}
+.crumb b{color:var(--ink);font-weight:500}
+.top-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.demo-pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font:11px var(--font-mono)}
+.theme-btn{height:28px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font:11px var(--font-mono)}
+.theme-btn:hover{color:var(--ink);border-color:var(--line-strong)}
+.shell{flex:1;display:flex;min-height:0}
+.rail{width:210px;flex:none;border-right:1px solid var(--line);background:var(--rail-bg);padding:10px 8px;display:flex;flex-direction:column;gap:6px}
+.rail-title{font:10px var(--font-mono);color:var(--faint);padding:4px 6px;letter-spacing:.05em}
+.rail-item{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:7px;color:var(--muted);font:11px var(--font-mono)}
+.rail-item b{color:var(--ink);font-weight:500}
+.rail-item.active{background:var(--surface-2);color:var(--ink)}
+.rail-item .dot{width:7px;height:7px;border-radius:50%;background:var(--faint);flex:none}
+.rail-item .dot.ok{background:var(--success)}
+.rail-item .dot.bad{background:var(--danger)}
+.mainpane{flex:1;padding:18px 22px;min-width:0}
+.pane-head{font:15px var(--font-serif);margin-bottom:12px}
+.ghost-card{height:112px;border:1px dashed var(--line-strong);border-radius:12px;display:grid;place-items:center;color:var(--faint);font:11px var(--font-mono);margin-bottom:12px}
+.ghost-lines{display:grid;gap:8px}
+.ghost-line{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+
+/* ---------- modal ---------- */
+.modal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:rgba(10,9,8,.55);backdrop-filter:blur(2px);padding:20px}
+.modal-card{
+  width:640px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);
+  display:flex;flex-direction:column;border:1px solid var(--line-strong);border-radius:14px;
+  background:var(--surface);overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35);
+  animation:pop .16s ease-out;
+}
+@keyframes pop{from{transform:translateY(6px) scale(.985);opacity:.6}to{transform:none;opacity:1}}
+.mc-head{flex:none;display:flex;align-items:center;gap:8px;padding:13px 16px;border-bottom:1px solid var(--line);min-width:0}
+.mc-title{font-size:14px;font-weight:600;white-space:nowrap}
+.mc-badge{padding:0 8px;line-height:19px;border:1px solid var(--violet-line);border-radius:999px;background:var(--violet-soft);font:10.5px var(--font-mono);color:var(--violet);white-space:nowrap}
+.mc-close{margin-left:auto;width:26px;height:26px;flex:none;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:16px;line-height:1;padding:0}
+.mc-close:hover{background:var(--surface-2);color:var(--ink)}
+.mc-body{padding:14px 16px 16px;overflow:auto;min-height:0}
+
+.lead{font-size:11.5px;color:var(--muted);margin:0 0 12px}
+.lead b{color:var(--ink);font-weight:500}
+
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field > span{font:10px var(--font-mono);color:var(--muted)}
+.field input,.field select{
+  height:32px;padding:0 9px;border:1px solid var(--line);border-radius:8px;
+  background:var(--canvas);color:var(--ink);font:11.5px var(--font-mono);min-width:0;width:100%;
+}
+.field input::placeholder{color:var(--faint)}
+.field input:focus,.field select:focus{outline:2px solid var(--primary);outline-offset:1px;border-color:transparent}
+.url-field input{height:36px;font-size:12px}
+.url-hint{font-size:10.5px;color:var(--faint);margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.url-hint code{font:10.5px var(--font-mono);background:var(--surface-2);padding:1px 5px;border-radius:4px;color:var(--muted)}
+.field-row{display:grid;grid-template-columns:170px 1fr 1fr;gap:10px;margin-top:12px}
+.samples{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px}
+.samples-label{font:10px var(--font-mono);color:var(--faint);margin-right:2px}
+.chip{height:24px;padding:0 9px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);font:10.5px var(--font-mono)}
+.chip:hover{color:var(--ink);border-color:var(--line-strong);background:var(--surface-2)}
+
+.actions-row{display:flex;align-items:center;gap:8px;margin-top:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:11.5px;white-space:nowrap}
+.btn:hover{background:var(--surface-2);border-color:var(--line-strong)}
+.btn.primary{background:var(--primary);color:var(--primary-fg);border-color:transparent;font-weight:600}
+.btn.primary:hover{filter:brightness(1.05);background:var(--primary)}
+.btn.ghost{background:transparent}
+.btn[disabled]{opacity:.5;cursor:not-allowed;filter:none}
+.btn.lg{height:32px;padding:0 16px}
+.btn .spin{width:12px;height:12px;border:2px solid rgba(255,255,255,.35);border-top-color:currentColor;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.actions-note{margin-left:auto;font:10px var(--font-mono);color:var(--faint)}
+
+/* detection trace */
+.trace{margin-top:14px;border:1px solid var(--line);border-radius:10px;background:var(--canvas);overflow:hidden}
+.trace-head{display:flex;align-items:center;gap:8px;padding:8px 11px;border-bottom:1px solid var(--line);font:11px var(--font-mono);color:var(--muted)}
+.trace-head b{color:var(--ink);font-weight:500;font-size:11.5px}
+.trace-state{margin-left:auto;font:10px var(--font-mono);color:var(--faint);display:inline-flex;align-items:center;gap:5px}
+.trace-list{padding:4px 0}
+.step{display:flex;gap:9px;padding:6px 11px;animation:fade .18s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
+.step-ico{width:16px;height:16px;flex:none;margin-top:1px;border-radius:50%;display:grid;place-items:center;font:9.5px var(--font-mono);border:1px solid var(--line);color:var(--faint)}
+.step-ico .mini-spin{width:9px;height:9px;border:1.5px solid var(--line-strong);border-top-color:var(--muted);border-radius:50%;animation:spin .75s linear infinite}
+.step[data-state="run"] .step-ico{border-color:var(--violet-line);color:var(--violet)}
+.step[data-state="ok"] .step-ico{border-color:color-mix(in srgb,var(--success) 45%,transparent);color:var(--success);background:color-mix(in srgb,var(--success) 12%,transparent)}
+.step[data-state="fail"] .step-ico{border-color:color-mix(in srgb,var(--danger) 45%,transparent);color:var(--danger);background:var(--danger-soft)}
+.step[data-state="softfail"] .step-ico{border-color:var(--line);color:var(--faint)}
+.step-main{min-width:0;flex:1}
+.step-title{font-size:11.5px;color:var(--ink);line-height:1.45}
+.step[data-state="softfail"] .step-title{color:var(--muted)}
+.step[data-state="fail"] .step-title{color:var(--danger)}
+.step-detail{font:10.5px/1.5 var(--font-mono);color:var(--faint);word-break:break-all;margin-top:1px}
+.step-detail b{color:var(--muted);font-weight:500}
+
+/* result */
+.result{margin-top:12px;border:1px solid color-mix(in srgb,var(--success) 35%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--success) 8%,var(--surface));padding:11px 12px;animation:fade .18s ease-out}
+.result.bad{border-color:color-mix(in srgb,var(--danger) 38%,var(--line));background:color-mix(in srgb,var(--danger) 7%,var(--surface))}
+.result-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.res-tag{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;background:color-mix(in srgb,var(--success) 16%,transparent);color:var(--success);font:10px var(--font-mono);font-weight:600}
+.result.bad .res-tag{background:var(--danger-soft);color:var(--danger)}
+.res-title{font-size:12.5px;font-weight:600}
+.res-proto{margin-left:auto;font:10.5px var(--font-mono);color:var(--muted)}
+.res-grid{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;padding-top:9px;border-top:1px dashed color-mix(in srgb,var(--success) 28%,var(--line))}
+.result.bad .res-grid{border-top-color:color-mix(in srgb,var(--danger) 28%,var(--line))}
+.res-kv{display:flex;flex-direction:column;gap:1px}
+.res-kv span{font:9.5px var(--font-mono);color:var(--faint)}
+.res-kv b{font:10.5px var(--font-mono);color:var(--ink);font-weight:500}
+.res-cap{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:4px;background:var(--surface-2);color:var(--muted);font:9.5px var(--font-mono)}
+.res-msg{margin-top:8px;font:10.5px/1.55 var(--font-mono);color:var(--muted)}
+.result.bad .res-msg{color:var(--danger)}
+
+/* advanced */
+.adv{margin-top:14px;border:1px solid var(--line);border-radius:9px;background:var(--canvas)}
+.adv summary{list-style:none;display:flex;align-items:center;gap:8px;padding:8px 11px;cursor:pointer;user-select:none;font:11px var(--font-mono);color:var(--muted)}
+.adv summary::-webkit-details-marker{display:none}
+.adv summary:hover{color:var(--ink)}
+.adv summary .adv-sub{color:var(--faint);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adv summary .chev{margin-left:auto;transition:transform .15s;color:var(--faint);font-size:11px}
+.adv[open] summary .chev{transform:rotate(180deg)}
+.adv[open] summary{border-bottom:1px solid var(--line)}
+.adv-body{padding:11px}
+.adv-note{font:10px/1.5 var(--font-mono);color:var(--faint);margin:0 0 10px}
+.adv-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.adv-grid .full{grid-column:1/-1}
+.adv-manual{display:flex;align-items:center;gap:6px;margin-top:10px;font:10px var(--font-mono);color:var(--amber)}
+.adv-manual::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--amber)}
+
+/* footer */
+.mc-foot{flex:none;display:flex;align-items:center;gap:8px;padding:11px 16px 12px;border-top:1px solid var(--line)}
+.hint{font-size:10.5px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.hint.err{color:var(--danger)}
+.hint.ok{color:var(--success)}
+.grow{flex:1}
+
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(12px);z-index:200;opacity:0;pointer-events:none;height:34px;padding:0 14px;display:flex;align-items:center;gap:8px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface);color:var(--ink);font:11px var(--font-mono);box-shadow:0 10px 30px rgba(0,0,0,.3);transition:.2s}
+.toast.show{opacity:1;transform:translateX(-50%)}
+
+@media (max-width:720px){
+  body{min-width:0}
+  .rail{display:none}
+  .field-row{grid-template-columns:1fr}
+  .adv-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand"><span class="brand-mark">L</span><span>Logos</span></div>
+    <div class="crumb">工作台 / <b>连接</b></div>
+    <div class="top-right">
+      <span class="demo-pill">UI Demo · 新建连接弹窗</span>
+      <button class="theme-btn" id="themeBtn" type="button">切换明暗</button>
+    </div>
+  </div>
+
+  <div class="shell">
+    <div class="rail">
+      <div class="rail-title">会话</div>
+      <div class="rail-item"><span class="dot ok"></span><b>cache-01</b>&nbsp;GET · cmd</div>
+      <div class="rail-item active"><span class="dot"></span><b>web-01</b>&nbsp;待识别</div>
+      <div class="rail-item"><span class="dot bad"></span><b>hcfw-01</b>&nbsp;offline</div>
+      <div class="rail-title" style="margin-top:10px">演示提示</div>
+      <div class="rail-item" style="height:auto;padding:6px 8px;line-height:1.6;display:block;color:var(--faint);font-size:10px">
+        点击右上示例可快速填入 URL 与参数名称，查看不同识别路径。
+      </div>
+    </div>
+    <div class="mainpane">
+      <div class="pane-head">终端 / 连接</div>
+      <div class="ghost-card">Session workspace（演示背景）</div>
+      <div class="ghost-lines">
+        <div class="ghost-line"></div>
+        <div class="ghost-line"></div>
+        <div class="ghost-line"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 新建连接弹窗 ============ -->
+  <div class="modal" role="dialog" aria-modal="true" aria-label="新建连接">
+    <div class="modal-card">
+      <div class="mc-head">
+        <span class="mc-title">新建连接</span>
+        <span class="mc-badge" id="modeBadge">WebShell · 自动识别</span>
+        <button class="mc-close" id="closeBtn" type="button" aria-label="关闭">×</button>
+      </div>
+
+      <div class="mc-body">
+        <div class="field url-field">
+          <span>URL</span>
+          <input id="urlInput" type="text" spellcheck="false" autocomplete="off"
+                 placeholder="http://10.8.0.6:32802/uploads/shell.php">
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <span>参数名称</span>
+            <input id="paramInput" type="text" spellcheck="false" autocomplete="off" placeholder="cmd / lgs">
+          </div>
+          <div class="field">
+            <span>名称</span>
+            <input id="nameInput" type="text" spellcheck="false" autocomplete="off" placeholder="web-01">
+          </div>
+          <div class="field">
+            <span>密码 / 密钥</span>
+            <input id="passInput" type="password" autocomplete="new-password" placeholder="加密壳填写">
+          </div>
+        </div>
+
+        <div class="actions-row">
+          <button class="btn primary lg" id="detectBtn" type="button">检测并连接</button>
+        </div>
+
+        <!-- 探测过程 -->
+        <div class="trace" id="traceBox" hidden>
+          <div class="trace-head">
+            <b id="traceTitle">正在探测</b>
+            <span class="trace-state" id="traceState"><span class="mini-spin"></span>探测中</span>
+          </div>
+          <div class="trace-list" id="traceList"></div>
+        </div>
+
+        <!-- 识别结果 -->
+        <div class="result" id="resultBox" hidden></div>
+
+        <!-- 高级选项（折叠、降级） -->
+        <details class="adv" id="advBox">
+          <summary>
+            <span>高级选项</span>
+            <span class="chev">▾</span>
+          </summary>
+          <div class="adv-body">
+            <div class="adv-grid">
+              <label class="field">
+                <span>协议 / Payload</span>
+                <select id="advProto">
+                  <option value="auto">自动识别（推荐）</option>
+                  <option value="cmd_get">cmd_get · GET 命令壳</option>
+                  <option value="cmd_post">cmd_post · POST 命令壳</option>
+                  <option value="mini_raw">mini_raw · 原始一句话</option>
+                  <option value="mini_base64">mini_base64 · Base64 一句话</option>
+                  <option value="mini_obf">mini_obf · 混淆一句话</option>
+                  <option value="logos">logos · AES-256-GCM 专用壳</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>请求方式</span>
+                <select id="advMethod">
+                  <option value="auto">自动</option>
+                  <option value="GET">GET</option>
+                  <option value="POST">POST</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>编码方式</span>
+                <select id="advEncode">
+                  <option value="auto">自动</option>
+                  <option value="raw">raw</option>
+                  <option value="base64">base64</option>
+                  <option value="obf">obf</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>上游代理（SOCKS5，可选）</span>
+                <input id="advProxy" type="text" placeholder="socks5://127.0.0.1:1080" spellcheck="false" autocomplete="off">
+              </label>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="mc-foot">
+        <span class="hint" id="footHint"></span>
+        <span class="grow"></span>
+        <button class="btn ghost" id="cancelBtn" type="button">取消</button>
+        <button class="btn primary" id="saveBtn" type="button" hidden>保存并连接</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const state = { busy: false, result: null, scenario: null };
+
+const samples = {
+  get:   { url: 'http://10.8.0.6:32802/uploads/shell.php?cmd=', param: 'cmd', pass: '', name: 'web-01' },
+  post:  { url: 'http://10.8.0.6:32802/uploads/shell.php',        param: 'cmd', pass: '', name: 'web-02' },
+  logos: { url: 'http://10.8.0.6:32802/uploads/logos.php',         param: 'lgs', pass: 'Str0ng-Pass!', name: 'web-aes' },
+  fail:  { url: 'http://10.8.0.6:32802/uploads/missing.php',       param: 'cmd', pass: '', name: 'web-err' }
+};
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2400);
+}
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+function randHex(n) {
+  const a = new Uint8Array(n);
+  (crypto.getRandomValues ? crypto : { getRandomValues: arr => { for (let i=0;i<arr.length;i++) arr[i]=Math.floor(Math.random()*256); return arr; } }).getRandomValues(a);
+  return Array.from(a, b => b.toString(16).padStart(2,'0')).join('');
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function resetView() {
+  $('#traceBox').hidden = true;
+  $('#resultBox').hidden = true;
+  $('#saveBtn').hidden = true;
+  $('#traceList').innerHTML = '';
+  $('#resultBox').innerHTML = '';
+  $('#footHint').textContent = '';
+  $('#footHint').className = 'hint';
+  $('#detectBtn').innerHTML = '检测并连接';
+  $('#detectBtn').disabled = false;
+  $('#traceState').innerHTML = '<span class="mini-spin"></span>探测中';
+  state.result = null; state.scenario = null;
+}
+
+function syncManualNote() {
+  const manual = ['advProto','advMethod','advEncode','advProxy']
+    .some(id => { const v = $('#' + id).value.trim(); return v && v !== 'auto'; });
+  $('#modeBadge').textContent = manual ? 'WebShell · 手动' : 'WebShell · 自动识别';
+}
+
+function addStep(title, detail, st = 'run') {
+  const el = document.createElement('div');
+  el.className = 'step';
+  el.dataset.state = st;
+  el.innerHTML = `<span class="step-ico"></span><div class="step-main">
+      <div class="step-title">${esc(title)}</div>
+      <div class="step-detail">${detail || ''}</div>
+    </div>`;
+  $('#traceList').appendChild(el);
+  el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  return el;
+}
+function setStep(el, st, detail) {
+  el.dataset.state = st;
+  if (detail !== undefined) el.querySelector('.step-detail').innerHTML = detail;
+  const ico = el.querySelector('.step-ico');
+  if (st === 'run') ico.innerHTML = '<span class="mini-spin"></span>';
+  else if (st === 'ok') ico.textContent = '✓';
+  else if (st === 'fail') ico.textContent = '×';
+  else if (st === 'softfail') ico.textContent = '–';
+}
+
+function inferParam(url) {
+  try {
+    const keys = [...new URL(url).searchParams.keys()];
+    if (keys.length) return keys[0];
+  } catch (e) {}
+  return '';
+}
+
+function parseScenario(url, pass, advProto) {
+  if (advProto && advProto !== 'auto') return 'manual';
+  if (pass.trim()) return 'logos';
+  if (/missing|fail|notfound/i.test(url)) return 'fail';
+  try {
+    const u = new URL(url);
+    if (u.search && [...u.searchParams.keys()].length) return 'get'; // URL 自带查询参数 → GET
+  } catch (e) {}
+  return 'post';
+}
+
+function scriptFor(scenario, url, param) {
+  let path = '/shell.php';
+  try { path = new URL(url).pathname || path; } catch (e) {}
+  const n1 = randHex(4), n2 = randHex(4), n3 = randHex(4);
+  const p = esc(param);
+  const steps = [];
+  if (scenario === 'get') {
+    steps.push({ t: '解析输入', d: `GET · <b>${p}</b>`, wait: 300 });
+    steps.push({ t: '发送探针', d: `GET ${esc(path)}?${p}=echo%20LGS_${n1} → <b>200 · 21ms</b>`, wait: 500 });
+    steps.push({ t: '校验回显', d: `nonce <b>LGS_${n1}</b>`, wait: 300 });
+    steps.push({ t: '匹配适配器', d: `<b>cmd_get</b> · ${p} · exec`, wait: 260 });
+  } else if (scenario === 'post') {
+    steps.push({ t: '解析输入', d: `POST · <b>${p}</b>`, wait: 300 });
+    steps.push({ t: '尝试 GET', d: `GET ${esc(path)}?${p}=echo%20LGS_${n2} → 无回显`, wait: 440, soft: true });
+    steps.push({ t: '发送探针', d: `POST ${esc(path)} ${p}=echo%20LGS_${n2} → <b>200 · 34ms</b>`, wait: 500 });
+    steps.push({ t: '校验回显', d: `nonce <b>LGS_${n2}</b>`, wait: 300 });
+    steps.push({ t: '匹配适配器', d: `<b>cmd_post</b> · ${p} · exec`, wait: 260 });
+  } else if (scenario === 'logos') {
+    steps.push({ t: '解析输入', d: `GET / POST / AES · <b>${p}</b>`, wait: 300 });
+    steps.push({ t: '尝试命令壳', d: `GET / POST ${p}=echo%20LGS_${n3} → 未命中`, wait: 460, soft: true });
+    steps.push({ t: 'Logos AES 握手', d: `POST ${p}=&lt;AES-256-GCM ping&gt; → <b>200 · 38ms</b> · pong`, wait: 520 });
+    steps.push({ t: '匹配适配器', d: `<b>logos</b> · ${p} · exec + file`, wait: 260 });
+  } else if (scenario === 'manual') {
+    steps.push({ t: '高级选项', d: '手动配置', wait: 300 });
+    steps.push({ t: '发送探针', d: `echo LGS_${n3}`, wait: 500 });
+    steps.push({ t: '校验回显', d: `nonce <b>LGS_${n3}</b>`, wait: 300 });
+  } else { // fail
+    steps.push({ t: '解析输入', d: `<b>${p}</b>`, wait: 300 });
+    steps.push({ t: '尝试 GET', d: `GET ${esc(path)}?${p}=echo%20LGS_${n3} → 未命中（HTTP 404）`, wait: 460 });
+    steps.push({ t: '尝试 POST', d: `POST ${esc(path)} ${p}=echo%20LGS_${n3} → 未命中（HTTP 404）`, wait: 460 });
+    steps.push({ t: '尝试 eval 协议', d: `POST ${p}=&lt;PHP eval&gt; → 无标记`, wait: 440 });
+    steps.push({ t: '探测终止', d: '', wait: 260 });
+  }
+  return steps;
+}
+
+function resultsFor(scenario, param) {
+  const p = esc(param);
+  const map = {
+    get: {
+      title: 'GET 命令执行壳', proto: `cmd_get · ${p}`,
+      kv: [['请求方式','GET'],['参数名称',param],['耗时','21ms'],['响应','纯文本']],
+      caps: ['exec']
+    },
+    post: {
+      title: 'POST 命令执行壳', proto: `cmd_post · ${p}`,
+      kv: [['请求方式','POST'],['参数名称',param],['耗时','34ms'],['响应','纯文本']],
+      caps: ['exec']
+    },
+    logos: {
+      title: 'Logos 专用 Shell', proto: `logos · ${p}`,
+      kv: [['请求方式','POST'],['参数名称',param],['耗时','38ms'],['响应','AES-256-GCM']],
+      caps: ['exec','file']
+    },
+    manual: {
+      title: '手动指定协议', proto: '高级选项',
+      kv: [['来源','高级选项'],['参数名称',param],['耗时','30ms'],['响应','已命中']],
+      caps: ['exec']
+    }
+  };
+  return map[scenario] || map.get;
+}
+
+async function runDetect() {
+  if (state.busy) return;
+  const url = $('#urlInput').value.trim();
+  if (!url) { toast('请先填写 URL'); $('#urlInput').focus(); return; }
+  if (!/^https?:\/\//i.test(url)) { toast('URL 需要以 http:// 或 https:// 开头'); $('#urlInput').focus(); return; }
+  const param = ($('#paramInput').value.trim() || inferParam(url) || 'cmd').replace(/[^A-Za-z0-9_]/g, '');
+  if (!param) { toast('参数名称无效（字母 / 数字 / 下划线）'); $('#paramInput').focus(); return; }
+  if (!$('#paramInput').value.trim()) $('#paramInput').value = param;
+
+  state.busy = true;
+  $('#saveBtn').hidden = true;
+  $('#resultBox').hidden = true;
+  $('#resultBox').innerHTML = '';
+  $('#traceBox').hidden = false;
+  $('#traceList').innerHTML = '';
+  $('#traceState').innerHTML = '<span class="mini-spin"></span>探测中';
+  $('#detectBtn').disabled = true;
+  $('#detectBtn').innerHTML = '<span class="spin"></span>探测中…';
+  $('#footHint').textContent = '';
+
+  let path = '/shell.php';
+  try { path = new URL(url).pathname || path; } catch (e) {}
+  $('#traceTitle').textContent = `探测 ${path}`;
+
+  const scenario = parseScenario(url, $('#passInput').value, $('#advProto').value);
+  const steps = scriptFor(scenario, url, param);
+
+  for (const st of steps) {
+    const el = addStep(st.t, st.d, 'run');
+    await sleep(st.wait);
+    if (st.soft) setStep(el, 'softfail', st.d);
+    else if (scenario === 'fail' && st.t === '探测终止') setStep(el, 'fail', st.d);
+    else setStep(el, 'ok', st.d);
+  }
+
+  if (scenario === 'fail') {
+    $('#traceState').innerHTML = '<span style="color:var(--danger)">× 未识别</span>';
+    const box = $('#resultBox');
+    box.hidden = false; box.className = 'result bad';
+    box.innerHTML = `
+      <div class="result-head"><span class="res-tag">识别失败</span><span class="res-title">未命中</span></div>
+      <div class="res-grid">
+        <div class="res-kv"><span>参数名称</span><b>${esc(param)}</b></div>
+        <div class="res-kv"><span>尝试</span><b>GET · POST · eval</b></div>
+        <div class="res-kv"><span>最后响应</span><b>HTTP 404</b></div>
+      </div>`;
+    $('#advBox').open = true;
+    $('#saveBtn').hidden = true;
+    $('#footHint').textContent = '';
+    $('#detectBtn').disabled = false;
+    $('#detectBtn').innerHTML = '重新检测';
+    state.busy = false;
+    return;
+  }
+
+  const res = resultsFor(scenario, param);
+  $('#traceState').innerHTML = '<span style="color:var(--success)">✓ 识别完成</span>';
+  const box = $('#resultBox');
+  box.hidden = false; box.className = 'result';
+  box.innerHTML = `
+    <div class="result-head">
+      <span class="res-tag">识别成功</span>
+      <span class="res-title">${esc(res.title)}</span>
+      <span class="res-proto">${res.proto}</span>
+    </div>
+    <div class="res-grid">
+      ${res.kv.map(([k,v]) => `<div class="res-kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}
+      <div class="res-kv"><span>能力</span><div style="display:flex;gap:4px">${res.caps.map(c => `<span class="res-cap">${esc(c)}</span>`).join('')}</div></div>
+    </div>`;
+  $('#saveBtn').hidden = false;
+  $('#saveBtn').textContent = '保存并连接';
+  $('#detectBtn').disabled = false;
+  $('#detectBtn').innerHTML = '重新检测';
+  $('#footHint').textContent = '';
+  state.result = res; state.scenario = scenario;
+  state.busy = false;
+}
+
+function saveSession() {
+  const name = $('#nameInput').value.trim() || 'web-01';
+  const kind = state.result ? state.result.title : 'WebShell';
+  $('#saveBtn').disabled = true;
+  $('#saveBtn').innerHTML = '<span class="spin"></span>连接中…';
+  $('#footHint').textContent = '';
+  setTimeout(() => {
+    $('#saveBtn').disabled = false;
+    $('#saveBtn').textContent = '已连接 ✓';
+    $('#footHint').textContent = `${name} · 在线`;
+    $('#footHint').className = 'hint ok';
+    toast(`已保存并连接：${name}`);
+  }, 650);
+}
+
+// ---------------- events ----------------
+document.querySelectorAll('[data-demo]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.demo;
+    const s = samples[key];
+    $('#urlInput').value = s.url;
+    $('#paramInput').value = s.param;
+    $('#passInput').value = s.pass;
+    $('#nameInput').value = s.name;
+    $('#advProto').value = 'auto'; $('#advMethod').value = 'auto';
+    $('#advEncode').value = 'auto'; $('#advProxy').value = '';
+    $('#advBox').open = false;
+    syncManualNote();
+    resetView();
+    $('#detectBtn').focus();
+  });
+});
+document.querySelectorAll('#advProto,#advMethod,#advEncode,#advProxy').forEach(el => {
+  el.addEventListener('input', () => { syncManualNote(); resetView(); });
+  el.addEventListener('change', () => { syncManualNote(); resetView(); });
+});
+['urlInput','paramInput','passInput'].forEach(id => {
+  $('#' + id).addEventListener('input', () => { if (!state.busy) resetView(); });
+});
+$('#urlInput').addEventListener('keydown', e => { if (e.key === 'Enter') runDetect(); });
+$('#paramInput').addEventListener('keydown', e => { if (e.key === 'Enter') runDetect(); });
+$('#detectBtn').addEventListener('click', runDetect);
+$('#saveBtn').addEventListener('click', saveSession);
+$('#cancelBtn').addEventListener('click', () => toast('取消（Demo 不关闭弹窗）'));
+$('#closeBtn').addEventListener('click', () => toast('关闭（Demo 不关闭弹窗）'));
+$('#themeBtn').addEventListener('click', () => {
+  const root = document.documentElement;
+  root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+});
+syncManualNote();
+</script>
+</body>
+</html>

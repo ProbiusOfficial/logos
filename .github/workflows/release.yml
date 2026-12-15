@@ -1,0 +1,213 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without leading v (for example 0.1.1)"
+        required: true
+        type: string
+      from_version:
+        description: "Previous version for the incremental patch (auto-detected from the latest release when empty)"
+        required: false
+        default: ""
+        type: string
+      republish:
+        description: "Replace an already published release if its verified asset set differs"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+
+env:
+  GO_VERSION: "1.27.5"
+  WAILS_VERSION: "v2.17.2"
+  GOFLAGS: "-mod=readonly"
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  ci:
+    name: Pre-release CI
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  release:
+    name: Build and publish release
+    needs: ci
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: go.sum
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build tools
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check bsdiff4
+          go install github.com/wailsapp/wails/v2/cmd/wails@"${WAILS_VERSION}"
+          wails version
+
+      - name: Resolve version and previous release
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_FROM: ${{ inputs.from_version }}
+          INPUT_REPUBLISH: ${{ inputs.republish }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+
+          semver = re.compile(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?")
+          event = os.environ["EVENT_NAME"]
+          raw_version = os.environ["INPUT_VERSION"] if event == "workflow_dispatch" else os.environ["REF_NAME"]
+          version = raw_version.strip().lstrip("vV")
+          previous = os.environ["INPUT_FROM"].strip().lstrip("vV")
+          republish = event == "workflow_dispatch" and os.environ["INPUT_REPUBLISH"].lower() == "true"
+          target_sha = os.environ["TARGET_SHA"].lower()
+
+          if not semver.fullmatch(version):
+              raise SystemExit(f"invalid release version: {raw_version!r}")
+          if previous and not semver.fullmatch(previous):
+              raise SystemExit(f"invalid previous version: {previous!r}")
+          if not re.fullmatch(r"[0-9a-f]{40}", target_sha):
+              raise SystemExit(f"invalid target commit: {target_sha!r}")
+
+          releases = []
+          if not previous:
+              result = subprocess.run([
+                  "gh", "release", "list", "--repo", os.environ["GH_REPO"],
+                  "--limit", "100", "--json", "tagName,isDraft,isPrerelease",
+              ], check=True, text=True, capture_output=True)
+              releases = json.loads(result.stdout)
+              for release in releases:
+                  candidate = str(release.get("tagName") or "").strip().lstrip("vV")
+                  if (not release.get("isDraft") and not release.get("isPrerelease")
+                          and candidate != version and semver.fullmatch(candidate)):
+                      previous = candidate
+                      break
+
+          epoch = subprocess.run(
+              ["git", "show", "-s", "--format=%ct", target_sha],
+              check=True, text=True, capture_output=True,
+          ).stdout.strip()
+          if not epoch.isdigit():
+              raise SystemExit(f"invalid SOURCE_DATE_EPOCH: {epoch!r}")
+
+          values = {
+              "version": version,
+              "tag": "v" + version,
+              "previous_version": previous,
+              "previous_tag": ("v" + previous) if previous else "",
+              "target_sha": target_sha,
+              "republish": str(republish).lower(),
+          }
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              for key, value in values.items():
+                  out.write(f"{key}={value}\n")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              env_file.write(f"SOURCE_DATE_EPOCH={epoch}\n")
+          print(f"target={values['tag']}@{target_sha} previous={values['previous_tag'] or '(none)'} republish={republish}")
+          PY
+
+      - name: Fetch previous release assets (for incremental patch and history)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PREVIOUS_TAG: ${{ steps.version.outputs.previous_tag }}
+        run: |
+          set -euo pipefail
+          rm -rf out/prev
+          mkdir -p out/prev
+          if [[ -z "${PREVIOUS_TAG}" ]]; then
+            echo "first release: no previous release to diff against"
+            exit 0
+          fi
+          if ! gh release view "${PREVIOUS_TAG}" --repo "${GH_REPO}" >/dev/null 2>&1; then
+            echo "previous release ${PREVIOUS_TAG} not found; skipping incremental patch"
+            exit 0
+          fi
+          gh release download "${PREVIOUS_TAG}" --repo "${GH_REPO}" --dir out/prev \
+            --pattern manifest.json --pattern logos.exe
+          # Older releases may not contain any .bsdiff assets yet.
+          gh release download "${PREVIOUS_TAG}" --repo "${GH_REPO}" --dir out/prev \
+            --pattern '*.bsdiff' || true
+          ls -la out/prev
+
+      - name: Build Logos with Wails
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          wails build -clean -ldflags "-X logos/internal/model.Version=${VERSION}"
+          ls -la build/bin/logos.exe
+
+      - name: Build release manifest, checksums and incremental patch
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PREVIOUS_VERSION: ${{ steps.version.outputs.previous_version }}
+          PREVIOUS_TAG: ${{ steps.version.outputs.previous_tag }}
+        run: |
+          set -euo pipefail
+          rm -rf out/release
+          args=(scripts/make-release.py --version "${VERSION}" --exe build/bin/logos.exe \
+            --out out/release --channel windows-amd64)
+          if [[ -n "${PREVIOUS_VERSION}" && -n "${PREVIOUS_TAG}" && -f out/prev/manifest.json && -f out/prev/logos.exe ]]; then
+            args+=(--from-version "${PREVIOUS_VERSION}" --from-exe out/prev/logos.exe \
+              --prev-manifest out/prev/manifest.json --prev-assets-dir out/prev)
+          fi
+          python "${args[@]}"
+          echo "--- manifest.json ---"
+          cat out/release/manifest.json
+          echo "--- SHA256SUMS.txt ---"
+          cat out/release/SHA256SUMS.txt
+
+      - name: Verify and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TARGET_SHA: ${{ steps.version.outputs.target_sha }}
+          REPUBLISH: ${{ steps.version.outputs.republish }}
+        run: |
+          set -euo pipefail
+          args=(scripts/publish-release.py --version "${VERSION}" --assets-dir out/release \
+            --repo "${GH_REPO}" --target "${TARGET_SHA}")
+          if [[ "${REPUBLISH}" == "true" ]]; then
+            args+=(--republish)
+          fi
+          python "${args[@]}"

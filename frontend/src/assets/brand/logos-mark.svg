@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Logos">
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="#d44a2a"/>
+  <rect x="3" y="3" width="58" height="58" rx="15" fill="none" stroke="#fff8f3" stroke-opacity="0.16"/>
+  <path d="M26.5 15.5L40.5 49.5" stroke="#fff8f3" stroke-width="5.6" stroke-linecap="round"/>
+  <path d="M32.6 31.2L18.8 49.5" stroke="#fff8f3" stroke-width="5.6" stroke-linecap="round"/>
+  <rect x="45.2" y="43.4" width="6.2" height="6.4" rx="1.6" fill="#fff8f3"/>
+</svg>

@@ -1,0 +1,25 @@
+# runtime data / preview artifacts
+/data/
+/data-preview/
+/.tmp/
+*.exe
+
+# Wails build output
+/build/bin/
+
+# release staging output
+/out/
+
+# local workspace memory
+/.workbuddy/
+
+# Go build / test outputs
+*.test
+*.out
+coverage.*
+
+# editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

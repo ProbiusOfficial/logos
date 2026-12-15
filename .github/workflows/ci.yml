@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name == 'workflow_call' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GO_VERSION: "1.27.5"
+  GOFLAGS: "-mod=readonly"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: Go tests, vet, build and release tooling
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: go.sum
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Go vet, tests and build
+        run: |
+          set -euo pipefail
+          go vet ./...
+          go test ./... -count=1
+          go build ./...
+
+      - name: Frontend syntax check
+        run: node --check frontend/src/main.js
+
+      - name: Release tooling tests
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check bsdiff4
+          python -m unittest scripts/test_release.py -v

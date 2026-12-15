@@ -1,0 +1,10 @@
+{
+  "id": "report-export",
+  "name": "报告导出",
+  "version": "1.0.0",
+  "description": "把时间线记录或纯文本整理为 Markdown 列表摘要。",
+  "runtime": "python",
+  "command": ["python", "main.py"],
+  "actions": ["export"],
+  "capabilities": ["export"]
+}

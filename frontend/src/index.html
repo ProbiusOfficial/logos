@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Logos</title>
+<link rel="icon" type="image/svg+xml" href="/assets/brand/logos-mark.svg"/>
+<link rel="stylesheet" href="/assets/xterm/xterm.min.css"/>
+<link rel="stylesheet" href="/main.css"/>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand" title="Logos">
+    <img class="brand-mark" src="/assets/brand/logos-mark.svg" alt="Logos"/>
+    <span>Logos</span>
+  </div>
+  <div class="crumb">
+    <span>工作区</span><span class="slash">/</span><b id="crumbGroup">—</b><span class="slash">/</span><b id="crumbPage">工作台</b>
+    <span class="ws-state"><i class="dot" id="wsDot"></i><span id="wsOnline">0 会话在线</span></span>
+  </div>
+  <div class="top-actions">
+    <button class="btn ghost" id="rawBtn" type="button" aria-pressed="false" title="开启后外部 AI 可通过本机 RAW 接口自由接管；事件在底部悬浮窗实时显示">
+      <span class="dot"></span><span id="rawBtnLabel">AI 接管</span>
+    </button>
+    <button class="icon-btn" id="themeBtn" type="button" title="切换明暗主题" aria-label="切换明暗主题">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+  </div>
+  <div class="win-controls" id="winControls" hidden>
+    <button class="win-btn" id="winMin" type="button" title="最小化" aria-label="最小化"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 6h6.8" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/></svg></button>
+    <button class="win-btn" id="winMax" type="button" title="最大化" aria-label="最大化"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.7" y="2.7" width="6.6" height="6.6" rx="1.3" fill="none" stroke="currentColor" stroke-width="1.15"/></svg></button>
+    <button class="win-btn close" id="winClose" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 3.2l5.6 5.6M8.8 3.2l-5.6 5.6" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/></svg></button>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="rail" aria-label="主导航">
+    <button class="rail-btn active" type="button" data-nav="work" title="工作台" aria-label="工作台">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>
+    </button>
+    <button class="rail-btn" type="button" data-nav="targets" title="目标与会话" aria-label="目标与会话">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+    </button>
+    <button class="rail-btn" type="button" data-nav="timeline" title="时间线" aria-label="时间线">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>
+    </button>
+    <button class="rail-btn" type="button" data-nav="plugins" title="插件" aria-label="插件">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+    </button>
+    <button class="rail-btn" type="button" data-nav="settings" title="设置" aria-label="设置">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 6h9M18 6h2M4 12h3M12 12h8M4 18h11M20 18h0"/><circle cx="15.5" cy="6" r="2"/><circle cx="9.5" cy="12" r="2"/><circle cx="17.5" cy="18" r="2"/></svg>
+    </button>
+    <span class="grow"></span>
+    <button class="rail-btn" id="aboutBtn" type="button" title="关于 Logos" aria-label="关于">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 7.6v.2"/></svg>
+    </button>
+  </nav>
+
+  <div class="content">
+
+    <!-- ================= 工作台 ================= -->
+    <section class="page work-page" id="page-work">
+      <aside class="sidebar" aria-label="会话与当前会话文件">
+        <!-- 上：会话树 -->
+        <section class="side-panel side-sess" aria-label="会话树">
+          <div class="sp-head">
+            <b>会话</b><span class="sp-count" id="sessCount">0</span>
+            <span class="grow"></span>
+            <button class="fs-ico" id="newSessBtn" type="button" title="新建连接" aria-label="新建连接">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+          <div class="sp-scroll" id="sessTree" role="tree" aria-label="会话与隧道从属关系"></div>
+        </section>
+
+        <div class="side-divider" aria-hidden="true"></div>
+
+        <!-- 下：当前会话文件 -->
+        <section class="side-panel side-files" aria-label="当前会话文件">
+          <div class="fs-head">
+            <b>文件</b><span class="fs-sess" id="fsSess">—</span>
+            <span class="grow"></span>
+            <button class="fs-ico" id="fsUploadBtn" type="button" title="上传文件" aria-label="上传文件">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M8 9l4-4 4 4M5 19h14"/></svg>
+            </button>
+            <button class="fs-ico" id="fsOpenTabBtn" type="button" title="在工作区文件页签中打开" aria-label="在工作区文件页签中打开">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5h5v5M19 5l-8 8M9 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg>
+            </button>
+          </div>
+          <div class="fs-path" id="fsPath"></div>
+          <div class="fs-acts">
+            <button class="fs-act" id="fsUploadBtn2" type="button">上传</button>
+            <button class="fs-act" id="fsMkdirBtn" type="button">新建目录</button>
+            <button class="fs-act" id="fsRefreshBtn" type="button">刷新</button>
+          </div>
+          <div class="fs-tree" id="fsTree"></div>
+          <div class="fs-foot" id="fsSel">—</div>
+        </section>
+      </aside>
+
+      <div class="workcol">
+
+        <header class="sess-head">
+          <div class="sh-top">
+            <div class="sh-title">
+              <span class="dot" id="hDot"></span>
+              <h1 id="hName">未选择会话</h1>
+              <span class="tag lang" id="hLang" hidden></span>
+              <span class="tag" id="hState" hidden></span>
+              <span class="tag violet" id="hLevel" hidden></span>
+            </div>
+            <div class="sh-actions">
+              <button class="btn primary" id="revBtn" type="button" title="新建反向监听，等待目标回连">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                反向 Shell
+              </button>
+              <button class="btn" id="genBtn" type="button" title="生成一句话小马 / Logos 专用 Shell / 功能木马">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 8L4.5 12l4 4M15.5 8l4 4-4 4M13.2 5.5l-2.4 13"/></svg>
+                生成 Shell
+              </button>
+              <button class="btn" id="shTunBtn" type="button" data-workview="tunnels">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h14M14 5l4 4-4 4"/><path d="M20 15H6M10 11l-4 4 4 4"/></svg>
+                建隧道
+              </button>
+              <button class="btn" id="shFilesBtn" type="button" data-workview="files">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg>
+                文件
+              </button>
+              <button class="btn" id="editSessBtn" type="button" title="编辑 / 删除当前连接">编辑</button>
+            </div>
+          </div>
+          <div class="sh-meta">
+            <span id="hAddr">—</span>
+            <span class="sep"></span>
+            <span id="hCaps"></span>
+            <span class="sh-lat" id="hLat"></span>
+          </div>
+        </header>
+
+        <div class="wvtabs" role="tablist" aria-label="工作区视图">
+          <button class="wvtab active" type="button" role="tab" aria-selected="true" data-wv-tab="term">终端</button>
+          <button class="wvtab" type="button" role="tab" aria-selected="false" data-wv-tab="files">文件 <span class="cnt" id="tabFilesCount">0</span></button>
+          <button class="wvtab" type="button" role="tab" aria-selected="false" data-wv-tab="tunnels">隧道 <span class="cnt" id="tabTunCount">0</span></button>
+          <button class="wvtab" type="button" role="tab" aria-selected="false" data-wv-tab="services">服务 <span class="cnt" id="tabSvcCount">0</span></button>
+          <span class="wv-spacer"></span>
+          <span class="wv-sess" id="wvSess">—</span>
+        </div>
+
+        <section class="view wv" id="view-term" role="tabpanel">
+          <div class="term-strip">
+            <span class="live"><i class="dot"></i><span id="termLive">未选择会话</span></span>
+            <span class="sep"></span><span>UTF-8</span>
+            <span class="grow"></span>
+            <span class="hint">选中即复制</span>
+          </div>
+          <div class="term" id="term">
+            <div id="termBlocks"></div>
+            <div class="blk" id="revPanel" hidden>
+              <div class="blk-head"><span class="ai-txt">反向 Shell 输出流</span></div>
+              <pre class="out" id="revOut"></pre>
+            </div>
+            <div class="live-prompt" id="livePrompt"></div>
+          </div>
+
+          <div class="composer">
+            <div class="composer-row">
+              <span class="composer-prompt" id="composerPrompt"></span>
+              <textarea id="cmdInput" rows="1" placeholder="输入命令…" title="Enter 执行 · Shift+Enter 换行 · 多行自动增高，超过 5 行内部滚动" autocomplete="off" spellcheck="false" aria-label="命令输入"></textarea>
+              <button class="cbtn" id="pasteBtn" type="button" title="粘贴预览（多行逐条执行）">粘贴</button>
+              <button class="cbtn primary" id="sendBtn" type="button">执行</button>
+            </div>
+            <div class="composer-hint">
+              <span><kbd>Enter</kbd> 执行</span>
+              <span><kbd>Shift+Enter</kbd> 换行</span>
+              <span class="grow"></span>
+              <span class="safe-flag"><i></i>安全粘贴</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 工作区 · 文件页签（远程目录 / 传输队列 / 本地工作区） -->
+        <section class="view wv" id="view-files" role="tabpanel" hidden>
+          <div class="wvbar">
+            <span class="crumbs" id="filesCrumbs"></span>
+            <button class="btn sm" id="filesUploadBtn" type="button">上传</button>
+            <button class="btn sm" id="filesMkdirBtn" type="button">新建文件夹</button>
+            <button class="btn sm" id="filesRefreshBtn" type="button">刷新</button>
+            <span class="grow"></span>
+            <button class="btn sm" id="filesDownloadSel" type="button">下载所选</button>
+          </div>
+          <div class="wv-body">
+            <div class="files-layout">
+              <div class="files-main">
+                <div class="file-table" id="filesTable"></div>
+                <div class="wv-selbar" id="filesSel"><span class="faint">未选择文件</span></div>
+                <div class="queue">
+                  <div class="q-head"><span>传输队列</span><span id="xferHead">暂无传输</span></div>
+                  <div id="xferRows"></div>
+                </div>
+              </div>
+              <aside class="card local-side">
+                <div class="card-head"><b>本地工作区</b><span class="count" id="localCount">0</span></div>
+                <div id="localRows"></div>
+                <div class="drop" id="localDrop" title="点击选择文件或拖拽到此处">拖拽文件到此处上传到当前会话</div>
+              </aside>
+            </div>
+          </div>
+        </section>
+
+        <!-- 工作区 · 隧道页签（当前会话的隧道与监听） -->
+        <section class="view wv wv-tunnels" id="view-tunnels" role="tabpanel" hidden>
+          <div class="wvbar">
+            <b>本会话的隧道与监听</b><span>·</span><span id="wvTunSess">—</span>
+            <span class="grow"></span>
+            <button class="btn sm primary" id="tunNewBtn" type="button">+ 新建隧道</button>
+          </div>
+          <div class="wv-body">
+            <div class="tgrid" id="tunnelGrid"></div>
+          </div>
+        </section>
+
+        <!-- 工作区 · 服务页签（内网服务连接与客户端） -->
+        <section class="view wv wv-services" id="view-services" role="tabpanel" hidden>
+          <div class="wvbar">
+            <b>服务连接</b><span>·</span><span id="wvSvcSess">—</span>
+            <span class="grow"></span>
+            <button class="btn sm primary" id="newSvcBtn" type="button">+ 新建连接</button>
+          </div>
+          <div class="wv-body">
+            <div class="svc-layout">
+              <aside class="svc-list" id="svcList" role="listbox" aria-label="服务列表">
+                <div class="svc-list-head"><b>服务</b><span id="svcCount">0</span><span class="grow"></span><span>经隧道复用</span></div>
+              </aside>
+
+              <div class="svc-pane" id="svcPane">
+                <!-- Redis -->
+                <div class="svc-client" id="svc-redis" hidden>
+                  <div class="svc-head">
+                    <b>Redis</b><span id="redisAddr">—</span><span class="tag" id="redisState">—</span>
+                    <span class="grow"></span>
+                    <button class="btn sm" type="button" data-svc-act="refresh">刷新</button>
+                    <button class="btn sm" type="button" data-svc-test>测试连接</button>
+                    <button class="btn sm danger-text" type="button" data-svc-del>删除</button>
+                  </div>
+                  <div class="svc-split">
+                    <div class="svc-panel">
+                      <div class="svc-panel-head"><b>键</b><span class="grow"></span><span id="redisKeysInfo">—</span></div>
+                      <div class="srow head redis"><span>key</span><span>类型</span><span>TTL</span><span>大小</span></div>
+                      <div id="redisKeys"></div>
+                    </div>
+                    <div class="svc-panel">
+                      <div class="svc-panel-head"><b id="rKeyTitle">—</b><span id="rKeyType"></span><span class="grow"></span><span id="rKeyTtl"></span></div>
+                      <pre class="svc-value" id="rKeyVal">选择左侧键查看值，或在下方执行命令</pre>
+                      <div class="svc-console">
+                        <span class="ps1">redis&gt;</span>
+                        <input id="redisCmd" type="text" placeholder="GET key / KEYS * / PING ..." spellcheck="false" autocomplete="off" aria-label="Redis 命令"/>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- MySQL -->
+                <div class="svc-client" id="svc-mysql" hidden>
+                  <div class="svc-head">
+                    <b>MySQL</b><span id="mysqlAddr">—</span><span class="tag" id="mysqlState">—</span>
+                    <span class="grow"></span>
+                    <button class="btn sm" type="button" data-svc-act="refresh">刷新库表</button>
+                    <button class="btn sm" type="button" data-svc-test>测试连接</button>
+                    <button class="btn sm danger-text" type="button" data-svc-del>删除</button>
+                  </div>
+                  <div class="svc-split">
+                    <div class="svc-panel">
+                      <div class="svc-panel-head"><b>库表</b><span class="grow"></span><span id="mysqlDbInfo">—</span></div>
+                      <div class="svc-tree" id="mysqlTree"></div>
+                    </div>
+                    <div class="svc-panel">
+                      <div class="svc-panel-head"><b>SQL</b><span class="grow"></span><button class="btn sm primary" id="mysqlRun" type="button">执行</button></div>
+                      <textarea class="svc-sql" id="mysqlSql" rows="4" spellcheck="false" placeholder="SELECT ..."></textarea>
+                      <div class="svc-result" id="mysqlResult"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- FTP -->
+                <div class="svc-client" id="svc-ftp" hidden>
+                  <div class="svc-head">
+                    <b>FTP</b><span id="ftpAddr">—</span><span class="tag" id="ftpState">—</span>
+                    <span class="grow"></span>
+                    <button class="btn sm" type="button" data-svc-act="upload">上传</button>
+                    <button class="btn sm" type="button" data-svc-act="mkdir">新建目录</button>
+                    <button class="btn sm" type="button" data-svc-act="refresh">刷新</button>
+                    <button class="btn sm" type="button" data-svc-test>测试连接</button>
+                    <button class="btn sm danger-text" type="button" data-svc-del>删除</button>
+                  </div>
+                  <div class="svc-panel">
+                    <div class="svc-panel-head"><b id="ftpPath">/</b><span class="grow"></span><span id="ftpInfo">—</span></div>
+                    <div class="srow head ftp"><span>名称</span><span>大小</span><span>权限</span><span>操作</span></div>
+                    <div id="ftpRows"></div>
+                  </div>
+                </div>
+
+                <!-- SSH -->
+                <div class="svc-client" id="svc-ssh" hidden>
+                  <div class="svc-head">
+                    <b>SSH</b><span id="sshAddr">—</span><span class="tag" id="sshState">—</span>
+                    <span class="grow"></span>
+                    <button class="btn sm" type="button" data-svc-act="ping">Ping</button>
+                    <button class="btn sm" type="button" data-svc-test>测试连接</button>
+                    <button class="btn sm danger-text" type="button" data-svc-del>删除</button>
+                  </div>
+                  <div class="svc-panel">
+                    <div class="svc-panel-head"><b>远程命令</b><span class="grow"></span><button class="btn sm primary" id="sshRun" type="button">执行</button></div>
+                    <pre class="svc-value" id="sshOut">尚未执行命令</pre>
+                    <div class="svc-console">
+                      <span class="ps1">$</span>
+                      <input id="sshCmd" type="text" placeholder="id / uname -a / ls -la" spellcheck="false" autocomplete="off" aria-label="SSH 命令"/>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 通用服务客户端 -->
+                <div class="svc-client" id="svc-generic" hidden>
+                  <div class="svc-head">
+                    <b id="genSvcName">—</b><span id="genSvcAddr">—</span><span class="tag" id="genSvcState">—</span>
+                    <span class="grow"></span>
+                    <button class="btn sm" type="button" data-svc-act="copy">复制连接串</button>
+                    <button class="btn sm" type="button" data-svc-test>测试连接</button>
+                    <button class="btn sm danger-text" type="button" data-svc-del>删除</button>
+                  </div>
+                  <div class="svc-panel">
+                    <div class="svc-panel-head"><b>连接信息</b><span class="grow"></span><span id="genSvcType">—</span></div>
+                    <div class="svc-caps" id="genSvcCaps"></div>
+                    <div class="svc-quick" id="genSvcQuick"></div>
+                    <pre class="svc-value" id="genSvcOut">该类型首版提供连通性探测 / 测试连接</pre>
+                  </div>
+                </div>
+
+                <div class="empty" id="svcEmpty"><b>暂无服务连接</b>点击右上角「+ 新建连接」，或先保存一个 Redis / MySQL / FTP / SSH 连接</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ================= 目标与会话 ================= -->
+    <section class="page" id="page-targets" hidden>
+      <div class="pg">
+        <div class="pg-head">
+          <div>
+            <div class="pg-title">目标与会话</div>
+          </div>
+          <span class="grow"></span>
+          <div class="pg-actions">
+            <button class="btn" id="tgtRefresh" type="button">刷新</button>
+            <button class="btn primary" id="tgtNewBtn" type="button">+ 新建连接</button>
+          </div>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat"><div class="stat-k">在线会话</div><div class="stat-v" id="statOnline">0</div><div class="stat-d" id="statOnlineD">—</div></div>
+          <div class="stat"><div class="stat-k">隧道与监听</div><div class="stat-v" id="statTunnel">0 · 0</div><div class="stat-d" id="statTunnelD">—</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><b>会话列表</b><span class="count" id="tgtCount">0 条</span></div>
+          <div class="dt-head tgt-grid"><span>名称</span><span>地址</span><span>类型</span><span>状态</span><span>能力</span><span>延迟</span><span>操作</span></div>
+          <div id="tgtRows"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><b>内网资产</b><span class="count" id="assetCount">0 个节点</span></div>
+          <div id="assetList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 时间线 ================= -->
+    <section class="page" id="page-timeline" hidden>
+      <div class="pg">
+        <div class="pg-head">
+          <div>
+            <div class="pg-title">时间线</div>
+            <div class="pg-sub">跨会话操作记录 · 令牌与密码已脱敏</div>
+          </div>
+          <span class="grow"></span>
+          <div class="pg-actions">
+            <button class="btn" id="tlExport" type="button">导出 Markdown</button>
+            <button class="btn" id="tlAudit" type="button">打开 audit.jsonl</button>
+          </div>
+        </div>
+        <div class="small-chips" id="tlChips" role="group" aria-label="按来源筛选">
+          <button class="tchip active" type="button" data-filter="">全部 <span data-cnt="all">0</span></button>
+          <button class="tchip" type="button" data-filter="ai">AI <span data-cnt="ai">0</span></button>
+          <button class="tchip" type="button" data-filter="human">人工 <span data-cnt="human">0</span></button>
+          <button class="tchip" type="button" data-filter="plugin">插件 <span data-cnt="plugin">0</span></button>
+          <button class="tchip" type="button" data-filter="system">系统 <span data-cnt="system">0</span></button>
+        </div>
+        <div class="card">
+          <div class="card-head"><b>操作时间线</b><span class="count" id="tlCount">0 条</span></div>
+          <div id="tlRows"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 插件 ================= -->
+    <section class="page" id="page-plugins" hidden>
+      <div class="pg">
+        <div class="pg-head">
+          <div>
+            <div class="pg-title">插件</div>
+            <div class="pg-sub">进程隔离 · JSON-RPC over stdio · 权限由引擎校验</div>
+          </div>
+          <span class="grow"></span>
+          <div class="pg-actions">
+            <button class="btn" id="plugNewBtn" type="button">新建插件</button>
+            <button class="btn" id="plugRefreshBtn" type="button">刷新</button>
+          </div>
+        </div>
+        <div class="plug-grid" id="plugGrid"></div>
+      </div>
+    </section>
+
+    <!-- ================= 设置 ================= -->
+    <section class="page" id="page-settings" hidden>
+      <div class="pg narrow">
+        <div class="pg-head">
+          <div>
+            <div class="pg-title">设置</div>
+            <div class="pg-sub">本地优先 · 离线可用 · 无遥测</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><b>AI 接管（RAW）</b><span class="count" id="setAiModeBadge">可见模式</span></div>
+          <div class="set-row"><span class="set-label">接管状态</span><span class="set-val off" id="setRawStatus">未开放</span></div>
+          <div class="set-row">
+            <span class="set-label">接管模式</span>
+            <span class="set-val">
+              <select class="sel" id="aiMode" aria-label="AI 接管模式">
+                <option value="visible">界面可见（默认）</option>
+                <option value="silent">静默执行</option>
+              </select>
+            </span>
+          </div>
+          <div class="set-row"><span class="set-label">RAW 端点</span><span class="set-val" id="setRawEndpoint">—</span></div>
+          <div class="set-row"><span class="set-label">接入方式</span><span class="set-actions"><button class="btn sm" type="button" id="copyPrompt">复制接管提示词</button><button class="btn sm" type="button" id="viewProtocol">查看协议</button></span></div>
+          <div class="raw-log" id="rawLogBox">尚无外部操作记录</div>
+          <details class="set-details" id="rawDetails">
+            <summary>协议与意图</summary>
+            <div class="set-note">写操作可携带 <code>intent</code>（假设 / 期望 / 判据 / 证据等级），仅记录、不拦截。<br/>动作：<code>health</code>、<code>screen</code>、<code>exec-visible</code>、<code>file.list/read/write/delete/mkdir</code>、<code>session.list</code>、<code>tunnel.list/start/stop</code>、<code>service.call</code>、<code>plugin.invoke</code>、<code>plugin.list</code>。</div>
+          </details>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><b>版本与更新</b><span class="count" id="updateBadge">未检查</span></div>
+          <div class="set-row">
+            <span class="set-label">当前版本</span>
+            <span class="set-val" id="updateCurrent">—</span>
+            <span class="set-actions">
+              <button class="btn sm" type="button" id="updateCheck">检查更新</button>
+              <button class="btn sm primary" type="button" id="updateApply" hidden>立即更新</button>
+            </span>
+          </div>
+          <div class="set-row"><span class="set-label">更新状态</span><span class="set-val" id="updateStatusText">尚未检查更新</span></div>
+          <div class="update-progress" id="updateProgress" hidden><div class="update-progress-bar" id="updateProgressBar"></div></div>
+          <div class="set-note">从 GitHub Releases 读取更新清单，优先下载差分补丁（增量）并校验 SHA-256 后替换主程序；离线模式下不会发起联网检查。也可前往 <a href="https://github.com/ProbiusOfficial/logos/releases/latest" target="_blank" rel="noopener">Releases</a> 手动下载。</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><b>外观与数据</b><span class="count">本地</span></div>
+          <div class="set-row">
+            <span class="set-label">主题</span>
+            <span class="set-val">
+              <span class="seg">
+                <button type="button" class="active" data-set-theme="light">纸感浅色</button>
+                <button type="button" data-set-theme="dark">暖黑暗色</button>
+              </span>
+            </span>
+          </div>
+          <div class="set-row"><span class="set-label">数据目录</span><span class="set-val" id="setDataDir">—</span></div>
+          <div class="set-row"><span class="set-label">离线模式</span><span class="set-val" id="setOfflineVal">关闭</span><button class="switch" id="offlineSw" type="button" aria-pressed="false" aria-label="离线模式" title="开启后不发起非目标外联请求"></button></div>
+          <div class="set-row"><span class="set-label">运行模式</span><span class="set-val" id="setMode">—</span></div>
+          <div class="set-row"><span class="set-label">版本</span><span class="set-val" id="setVersion">—</span></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<footer class="statusbar">
+  <span class="sb-item"><span class="dot" id="sbDot"></span><span id="sbConn">未选择会话</span></span>
+  <span class="sb-item" id="sbAddr">—</span>
+  <span class="sb-item" id="sbLat">延迟 —</span>
+  <span class="sb-item">UTF-8</span>
+  <span class="sb-right">
+    <span class="sb-item" id="sbSessCount">会话 0</span>
+    <span class="sb-item" id="sbTunCount">隧道 0</span>
+    <span class="sb-item sb-raw" id="sbRaw"><span class="dot"></span><span class="sbtxt">RAW · 未开放</span></span>
+    <span class="sb-item" id="sbAudit">审计 0 条</span>
+    <span class="sb-item" id="sbVer">Logos</span>
+  </span>
+</footer>
+
+<!-- 悬浮 RAW 事件流 -->
+<div class="raw-feed" id="rawFeed" role="status" aria-live="polite">
+  <div class="rf-head">
+    <i class="rf-orb"></i><span>外部控制动态</span><span class="rf-mode" id="rfMode">可见</span>
+    <span class="grow"></span>
+    <button id="rawFeedClose" type="button" aria-label="关闭">×</button>
+  </div>
+  <div class="rf-body" id="rawFeedBody"></div>
+</div>
+
+<!-- 新建 / 编辑连接 -->
+<div class="modal" id="connModal" hidden role="dialog" aria-modal="true" aria-label="新建连接">
+  <div class="modal-card conn-card">
+    <div class="mc-head">
+      <span class="mc-title" id="connTitle">新建连接</span>
+      <span class="mc-badge" id="connBadge">WebShell · 自动识别</span>
+      <button class="mc-close" type="button" data-conn-close aria-label="关闭">×</button>
+    </div>
+    <div class="mc-body">
+      <label class="fld"><span>URL</span><input id="connUrl" type="text" placeholder="http://target/shell.php" autocomplete="off" spellcheck="false"></label>
+      <div class="conn-row">
+        <label class="fld"><span>参数名称</span><input id="connParam" type="text" placeholder="cmd / lgs" autocomplete="off" spellcheck="false"></label>
+        <label class="fld"><span>名称</span><input id="connName" type="text" placeholder="web-01" autocomplete="off"></label>
+        <label class="fld"><span>密码 / 密钥</span><input id="connPassword" type="password" placeholder="加密壳填写" autocomplete="new-password"></label>
+      </div>
+      <div class="conn-act">
+        <button class="btn primary sm" id="connDetect" type="button">检测并连接</button>
+        <span class="hint" id="connHint"></span>
+        <span class="grow"></span>
+        <button class="btn sm danger-text" id="connDelete" type="button" hidden>删除连接</button>
+      </div>
+      <div class="conn-trace" id="connTrace" hidden>
+        <div class="conn-trace-head">
+          <b id="connTraceTitle">探测</b>
+          <span class="conn-trace-state" id="connTraceState"></span>
+        </div>
+        <div id="connTraceList" class="conn-trace-list"></div>
+      </div>
+      <div class="conn-result" id="connResult" hidden></div>
+      <details class="conn-adv" id="connAdv">
+        <summary><span>高级选项</span><span class="chev">▾</span></summary>
+        <div class="conn-adv-body">
+          <div class="conn-adv-grid">
+            <label class="fld"><span>协议 / Payload</span>
+              <select id="connPayload">
+                <option value="auto">自动识别</option>
+                <option value="cmd_get">cmd_get · GET 命令壳</option>
+                <option value="cmd_post">cmd_post · POST 命令壳</option>
+                <option value="mini_raw">mini_raw · 原始一句话</option>
+                <option value="mini_base64">mini_base64 · Base64 一句话</option>
+                <option value="mini_obf">mini_obf · 混淆一句话</option>
+                <option value="logos">logos · AES-256-GCM</option>
+              </select>
+            </label>
+            <label class="fld"><span>请求方式</span>
+              <select id="connMethod">
+                <option value="auto">自动</option>
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+              </select>
+            </label>
+            <label class="fld"><span>编码方式</span>
+              <select id="connEncode">
+                <option value="auto">自动</option>
+                <option value="raw">raw</option>
+                <option value="base64">base64</option>
+                <option value="obf">obf</option>
+              </select>
+            </label>
+            <label class="fld"><span>上游代理（SOCKS5）</span><input id="connProxy" type="text" placeholder="socks5://127.0.0.1:1080" autocomplete="off" spellcheck="false"></label>
+          </div>
+        </div>
+      </details>
+    </div>
+    <div class="mc-foot">
+      <span class="hint" id="connFootHint"></span>
+      <span class="grow"></span>
+      <button class="btn ghost sm" type="button" data-conn-close>取消</button>
+      <button class="btn primary sm" id="connSave" type="button" hidden>保存并连接</button>
+    </div>
+  </div>
+</div>
+
+<!-- 新建隧道 -->
+<div class="modal" id="tunModal" hidden role="dialog" aria-modal="true" aria-label="新建隧道">
+  <div class="modal-card">
+    <div class="mc-head">
+      <span class="mc-title">新建隧道</span>
+      <span class="mc-badge">SOCKS5 / 转发 / 监听</span>
+      <button class="mc-close" type="button" data-tun-close aria-label="关闭">×</button>
+    </div>
+    <div class="mc-body">
+      <div class="form-grid">
+        <label class="fld"><span>名称</span><input id="tunName" type="text" placeholder="内网代理" autocomplete="off"></label>
+        <label class="fld"><span>类型</span>
+          <select id="tunKind">
+            <option value="socks5">SOCKS5 代理</option>
+            <option value="forward">本地端口转发</option>
+            <option value="listen">反向监听（等待回连）</option>
+          </select>
+        </label>
+        <label class="fld"><span>所属会话</span><select id="tunSession"></select></label>
+        <label class="fld"><span>监听地址</span><input id="tunListen" type="text" value="127.0.0.1:1080" autocomplete="off" spellcheck="false"></label>
+        <label class="fld wide"><span>目标地址（forward 必填）</span><input id="tunTarget" type="text" placeholder="10.10.30.5:3306" autocomplete="off" spellcheck="false"></label>
+        <label class="fld wide"><span>上游 SOCKS5（可选）</span><input id="tunUpstream" type="text" placeholder="socks5://127.0.0.1:1080" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <div class="mc-sub" id="tunHint" style="margin:8px 0 0">监听地址留空时使用默认端口。</div>
+    </div>
+    <div class="mc-foot">
+      <span class="hint" id="tunTestHint"></span>
+      <span class="grow"></span>
+      <button class="btn ghost sm" type="button" data-tun-close>取消</button>
+      <button class="btn sm" id="tunPreflightBtn" type="button">可达性预检</button>
+      <button class="btn primary sm" id="tunCreate" type="button">创建并启动</button>
+    </div>
+  </div>
+</div>
+
+<!-- 新建服务连接 -->
+<div class="modal" id="svcModal" hidden role="dialog" aria-modal="true" aria-label="新建服务连接">
+  <div class="modal-card">
+    <div class="mc-head">
+      <span class="mc-title">新建服务连接</span>
+      <span class="mc-badge">经隧道 / 直连</span>
+      <button class="mc-close" type="button" data-svc-close aria-label="关闭">×</button>
+    </div>
+    <div class="mc-body">
+      <div class="form-grid">
+        <label class="fld"><span>名称</span><input id="svcName" type="text" placeholder="Redis · 缓存" autocomplete="off"></label>
+        <label class="fld"><span>服务类型</span>
+          <select class="sel" id="svcType">
+            <optgroup label="数据库 / 缓存">
+              <option value="redis" data-port="6379" selected>Redis</option>
+              <option value="mysql" data-port="3306">MySQL</option>
+              <option value="mssql" data-port="1433">MSSQL</option>
+              <option value="pgsql" data-port="5432">PostgreSQL</option>
+              <option value="oracle" data-port="1521">Oracle</option>
+              <option value="mongodb" data-port="27017">MongoDB</option>
+              <option value="memcached" data-port="11211">Memcached</option>
+            </optgroup>
+            <optgroup label="文件 / 传输">
+              <option value="ftp" data-port="21">FTP</option>
+              <option value="sftp" data-port="22">SFTP</option>
+              <option value="smb" data-port="445">SMB</option>
+              <option value="nfs" data-port="2049">NFS</option>
+              <option value="rsync" data-port="873">Rsync</option>
+            </optgroup>
+            <optgroup label="远程 / 目录">
+              <option value="ssh" data-port="22">SSH</option>
+              <option value="telnet" data-port="23">Telnet</option>
+              <option value="rdp" data-port="3389">RDP</option>
+              <option value="vnc" data-port="5900">VNC</option>
+              <option value="winrm" data-port="5985">WinRM</option>
+              <option value="ldap" data-port="389">LDAP</option>
+            </optgroup>
+            <optgroup label="HTTP / 中间件">
+              <option value="elasticsearch" data-port="9200">Elasticsearch</option>
+              <option value="docker" data-port="2375">Docker API</option>
+              <option value="jenkins" data-port="8080">Jenkins</option>
+              <option value="nacos" data-port="8848">Nacos</option>
+              <option value="etcd" data-port="2379">etcd</option>
+              <option value="zookeeper" data-port="2181">ZooKeeper</option>
+              <option value="rabbitmq" data-port="5672">RabbitMQ</option>
+              <option value="kafka" data-port="9092">Kafka</option>
+            </optgroup>
+          </select>
+        </label>
+        <label class="fld"><span>认证方式</span>
+          <select class="sel" id="svcAuth">
+            <option value="none">无密码 / 未授权</option>
+            <option value="pass">用户名 + 密码</option>
+            <option value="key">密钥 / 私钥</option>
+            <option value="hash">Hash（Pass-the-Hash）</option>
+          </select>
+        </label>
+        <label class="fld"><span>目标地址</span><input id="svcHost" type="text" value="" placeholder="10.10.30.5" spellcheck="false" autocomplete="off"></label>
+        <label class="fld"><span>端口</span><input id="svcPort" type="text" value="6379" spellcheck="false" autocomplete="off"></label>
+        <label class="fld"><span>数据库（MySQL 可选）</span><input id="svcDb" type="text" value="" placeholder="appdb" spellcheck="false" autocomplete="off"></label>
+        <label class="fld"><span>经隧道</span>
+          <select class="sel" id="svcTunnel"><option value="">直连</option></select>
+        </label>
+        <label class="fld wide" id="svcCredRow" hidden><span id="svcCredLabel">用户名 / 密码</span>
+          <span class="cred-wrap"><input id="svcUser" type="text" placeholder="用户名" spellcheck="false" autocomplete="off"/><input id="svcPass" type="text" placeholder="密码 / 密钥 / Hash" spellcheck="false" autocomplete="off"/></span>
+        </label>
+      </div>
+    </div>
+    <div class="mc-foot">
+      <span class="hint" id="svcModalHint"></span>
+      <span class="grow"></span>
+      <button class="btn ghost sm" type="button" data-svc-close>取消</button>
+      <button class="btn sm" type="button" id="svcTest">保存并测试</button>
+      <button class="btn primary sm" type="button" id="svcConnect">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- WebShell 生成器 -->
+<div class="modal" id="genModal" hidden role="dialog" aria-modal="true" aria-label="WebShell 生成器">
+  <div class="modal-card gen-card">
+    <div class="mc-head">
+      <span class="mc-title">WebShell 生成器</span>
+      <span class="mc-badge" id="genBadge">PHP · 一句话小马</span>
+      <button class="mc-close" type="button" data-gen-close aria-label="关闭">×</button>
+    </div>
+    <div class="gen-body">
+      <aside class="gen-side">
+        <div>
+          <div class="gen-label">语言</div>
+          <div class="seg gen-lang" role="group" aria-label="脚本语言">
+            <button type="button" class="active" data-gen-lang="php">PHP</button>
+            <button type="button" data-gen-lang="jsp" disabled title="JSP 生成器将在后续版本提供">JSP<span class="gen-soon">后续版本</span></button>
+            <button type="button" data-gen-lang="aspx" disabled title="ASPX 生成器将在后续版本提供">ASPX<span class="gen-soon">后续版本</span></button>
+          </div>
+        </div>
+        <div>
+          <div class="gen-label">类型</div>
+          <div class="gen-types" role="group" aria-label="WebShell 类型">
+            <button class="gen-type active" type="button" data-gen-type="mini"><b>一句话小马</b><span>单请求 · 体积最小</span></button>
+            <button class="gen-type" type="button" data-gen-type="logos"><b>Logos 专用 Shell</b><span>AES-256-GCM · 全能力</span></button>
+            <button class="gen-type" type="button" data-gen-type="full"><b>功能木马</b><span>tunnel.php · 面板 / 隧道</span></button>
+          </div>
+        </div>
+        <div>
+          <div class="gen-label">连接参数</div>
+          <label class="gen-field"><span>参数名</span><input id="genParam" type="text" value="lgs" spellcheck="false" autocomplete="off"/></label>
+          <label class="gen-field"><span>密码 / 密钥</span>
+            <span class="gen-keywrap"><input id="genKey" type="text" value="Logos_2026_9f2c" spellcheck="false" autocomplete="off"/><button class="gen-dice" id="genKeyBtn" type="button" title="随机密钥" aria-label="随机生成密钥">↻</button></span>
+          </label>
+          <label class="gen-field gen-mini-only" id="genEncField"><span>编码 / 混淆</span>
+            <select class="sel" id="genEnc"><option value="raw">原始</option><option value="base64">Base64</option><option value="obf">变量混淆</option></select>
+          </label>
+        </div>
+        <div class="gen-opts" id="genOpts">
+          <label class="gen-check"><input type="checkbox" id="genComment" checked/> 随机注释</label>
+          <label class="gen-check"><input type="checkbox" id="genShort" checked/> 压缩空白</label>
+        </div>
+      </aside>
+      <div class="gen-main">
+        <div class="gen-codehead">
+          <span class="gen-file" id="genFile">—</span>
+          <span class="gen-chip" id="genSize">0 B</span>
+          <span class="grow"></span>
+          <button class="btn sm" id="genCopy" type="button">复制代码</button>
+          <button class="btn sm" id="genDownload" type="button">下载</button>
+          <button class="btn sm primary" id="genDeploy" type="button">写入当前会话</button>
+        </div>
+        <pre class="gen-code" id="genCode"></pre>
+        <div class="gen-foot" id="genFoot"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 文件编辑 -->
+<div class="modal" id="editorModal" hidden role="dialog" aria-modal="true" aria-label="编辑文件">
+  <div class="modal-card" style="width:760px">
+    <div class="mc-head">
+      <span class="mc-title">编辑文件</span>
+      <span class="mc-badge" id="editorPath">—</span>
+      <button class="mc-close" type="button" data-editor-close aria-label="关闭">×</button>
+    </div>
+    <div class="mc-body">
+      <textarea class="edit-area" id="editorText" spellcheck="false"></textarea>
+    </div>
+    <div class="mc-foot">
+      <span class="hint" id="editorHint"></span>
+      <span class="grow"></span>
+      <button class="btn ghost sm" type="button" data-editor-close>取消</button>
+      <button class="btn primary sm" id="editorSave" type="button">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 粘贴确认 -->
+<div class="modal" id="pasteModal" hidden role="dialog" aria-modal="true" aria-label="粘贴确认">
+  <div class="modal-card">
+    <div class="mc-head">
+      <span class="mc-title">粘贴确认</span>
+      <span class="mc-badge">安全粘贴</span>
+      <button class="mc-close" type="button" data-paste-close aria-label="关闭">×</button>
+    </div>
+    <div class="mc-body">
+      <div class="mc-sub" id="pasteSummary">剪贴板不可读时可直接在下方粘贴。</div>
+      <textarea class="paste-code paste-edit" id="pasteInput" spellcheck="false" placeholder="在此粘贴命令（每行一条）"></textarea>
+      <div class="mc-meta" id="pasteMeta"></div>
+    </div>
+    <div class="mc-foot">
+      <span class="hint">逐行执行，不会自动拼接</span>
+      <span class="grow"></span>
+      <button class="btn ghost sm" type="button" data-paste-close>取消</button>
+      <button class="btn sm" id="pasteOnly" type="button">仅粘贴到输入框</button>
+      <button class="btn primary sm" id="pasteRun" type="button">粘贴并运行</button>
+    </div>
+  </div>
+</div>
+
+<!-- 通用输入 / 确认 -->
+<div class="modal" id="askModal" hidden role="dialog" aria-modal="true" aria-label="输入">
+  <div class="modal-card sm">
+    <div class="mc-head">
+      <span class="mc-title" id="askTitle">—</span>
+      <button class="mc-close" type="button" data-ask-cancel aria-label="关闭">×</button>
+    </div>
+    <div class="mc-body">
+      <div class="mc-sub" id="askDesc" hidden></div>
+      <label class="fld" id="askField"><span id="askLabel"></span><input id="askInput" type="text" spellcheck="false" autocomplete="off"/></label>
+    </div>
+    <div class="mc-foot">
+      <span class="grow"></span>
+      <button class="btn ghost sm" id="askCancel" type="button">取消</button>
+      <button class="btn primary sm" id="askOk" type="button">确定</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fsFileInput" multiple hidden/>
+<input type="file" id="ftpFileInput" hidden/>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="/assets/xterm/xterm.min.js"></script>
+<script src="/main.js"></script>
+</body>
+</html>

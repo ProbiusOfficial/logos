@@ -1,0 +1,10 @@
+{
+  "id": "flag-collector",
+  "name": "Flag 收集器",
+  "version": "1.0.0",
+  "description": "从文本中提取 flag{...} / CTF{...} 形式的 Flag，并去重汇总。",
+  "runtime": "python",
+  "command": ["python", "main.py"],
+  "actions": ["scan"],
+  "capabilities": ["scan"]
+}
