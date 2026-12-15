@@ -40,7 +40,7 @@ func parseFlags() cliFlags {
 	fs := flag.NewFlagSet("logos", flag.ContinueOnError)
 	fs.BoolVar(&f.headless, "headless", false, "serve the UI and local API over HTTP instead of opening a desktop window")
 	fs.StringVar(&f.addr, "addr", "127.0.0.1:9222", "listen address for --headless")
-	fs.StringVar(&f.dataDir, "data", "", "data directory (default: ./data or <exe dir>/data)")
+	fs.StringVar(&f.dataDir, "data", "", "data directory (default: ~/.helloctf/logos/data)")
 	fs.BoolVar(&f.seedDemo, "seed-demo", false, "seed demo data when the store is empty (preview only)")
 	fs.StringVar(&f.afterUpdate, "after-update", "", "internal: PID of the previous process while restarting after an update")
 	// Unknown args (e.g. macOS -psn_*) must not abort startup.
@@ -55,14 +55,9 @@ func defaultDataDir() string {
 	if v := strings.TrimSpace(os.Getenv("LOGOS_DATA")); v != "" {
 		return v
 	}
-	exe, err := os.Executable()
-	if err == nil {
-		dir := filepath.Dir(exe)
-		// Running under `go run` puts the binary in a temp dir; keep data in cwd.
-		tmp := filepath.Clean(os.TempDir())
-		if !strings.HasPrefix(strings.ToLower(dir), strings.ToLower(tmp)) {
-			return filepath.Join(dir, "data")
-		}
+	home, err := os.UserHomeDir()
+	if err == nil && strings.TrimSpace(home) != "" {
+		return filepath.Join(home, ".helloctf", "logos", "data")
 	}
 	wd, err := os.Getwd()
 	if err != nil {

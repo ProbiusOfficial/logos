@@ -19,7 +19,7 @@ Logos 把「WebShell 连接 → 终端命令块 → 文件管理 → 正向/反�
 build\bin\logos.exe
 ```
 
-首次启动会在 exe 同级创建 `data/` 目录（`db.ant`、`audit.jsonl`、`plugins/`）。也可用 `--data <dir>` 或环境变量 `LOGOS_DATA` 指定数据目录。
+首次启动会在用户目录创建 `~/.helloctf/logos/data/`（Windows 如 `C:\Users\<你>\.helloctf\logos\data`，内含 `db.ant`、`run/audit.jsonl`、`plugins/`）。也可用 `--data <dir>` 或环境变量 `LOGOS_DATA` 指定数据目录。
 
 ### 2. 无头模式（浏览器访问，方便预览 / 远程靶机 / 自动化）
 
@@ -244,3 +244,4 @@ python scripts/publish-release.py --version 0.1.1 --assets-dir out/release
 - `go test ./... -count=1` 新增 `internal/update` 全覆盖：版本比较、manifest 严格校验、BSDIFF40 还原、断点续传/镜像回退/校验失败清理、补丁失败自动回退完整包、替换与中断恢复
 - 发布脚本自测：`python -m unittest scripts/test_release.py -v` 通过（manifest schema 1 + 增量补丁 + 历史补丁合并）
 - 真实二进制增量更新 e2e：Wails 构建 `0.1.0` 与 `0.1.1` 两份 exe → `make-release.py` 生成 258 B 的 `logos-0.1.0-to-0.1.1-win64.bsdiff`（完整包 17.7 MB）→ 旧版 headless 调用 `CheckUpdate` 命中增量补丁 → `ApplyUpdate` 仅下载补丁、替换并自动重启 → `Bootstrap` 返回 `0.1.1`、`CheckUpdate` 返回已是最新，审计记录 `system/update` 两条
+- 线上 Release 闭环：`CI` 与 `Release` workflow 均通过；`v0.1.0`、`v0.1.1` 已发布为 Latest，最新 `manifest.json` 携带 258 B 的 `0.1.0 → 0.1.1` 增量补丁；从 GitHub 下载 `v0.1.0` 可执行文件实测 `CheckUpdate` 命中补丁、`ApplyUpdate` 原地替换后重启为 `0.1.1`（SHA-256 与 manifest 一致）
